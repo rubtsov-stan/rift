@@ -416,3 +416,54 @@ fn differential_against_git_patience() {
     eprintln!("changed lines: rift {ours}, git --patience {git}");
     assert!(ours * 10 <= git * 11, "rift {ours} against git {git}");
 }
+
+/// Fixtures where a patch most often goes wrong.
+fn edge_fixtures() -> Vec<(&'static str, &'static [u8], &'static [u8])> {
+    vec![
+        ("plain", b"one\ntwo\nthree\n", b"one\n2\nthree\n"),
+        ("no final newline in a", b"one\ntwo", b"one\ntwo\nthree\n"),
+        ("no final newline in b", b"one\ntwo\n", b"one\ntwo\nthree"),
+        ("no final newline in both", b"one\ntwo", b"one\n2"),
+        ("crlf", b"one\r\ntwo\r\n", b"one\r\n2\r\n"),
+        ("mixed line ends", b"one\r\ntwo\n", b"one\ntwo\r\n"),
+        ("empty a", b"", b"one\ntwo\n"),
+        ("empty b", b"one\ntwo\n", b""),
+    ]
+}
+
+#[test]
+fn edge_cases_apply_with_patch_and_git_apply() {
+    for (name, a, b) in edge_fixtures() {
+        let p = pair(a, b);
+        let out = rift(&[], &p.a, &p.b);
+        assert_eq!(out.status.code(), Some(1), "{name}");
+        patch_gives_b(&p.a, &p.b, &out.stdout);
+
+        // git apply takes the paths from the headers, so diff relative
+        // paths x/f and y/f and strip the leading directory with -p1.
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        for side in ["x", "y", "w"] {
+            fs::create_dir(d.join(side)).unwrap();
+        }
+        fs::write(d.join("x/f"), a).unwrap();
+        fs::write(d.join("y/f"), b).unwrap();
+        fs::write(d.join("w/f"), a).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_rift"))
+            .args(["x/f", "y/f"])
+            .current_dir(d)
+            .output()
+            .unwrap();
+        fs::write(d.join("d.patch"), &out.stdout).unwrap();
+        let g = Command::new("git")
+            .args(["apply", "-p1", "../d.patch"])
+            .current_dir(d.join("w"))
+            .output()
+            .unwrap();
+        assert!(g.status.success(), "{name}: git apply: {g:?}");
+        assert!(
+            fs::read(d.join("w/f")).unwrap_or_default() == b,
+            "{name}: git apply"
+        );
+    }
+}
