@@ -84,6 +84,20 @@ impl Source for FileSource {
     }
 }
 
+/// Opens an operand, naming its path in the error. A `-` that does not
+/// exist is how other tools name standard input, which Rift cannot read: a
+/// pipe has no offsets to read at.
+pub(crate) fn open(path: &Path) -> anyhow::Result<FileSource> {
+    FileSource::open(path).map_err(|e| {
+        let what = if e.kind() == io::ErrorKind::NotFound && path == Path::new("-") {
+            "open -: standard input is not read, write it to a file first".to_owned()
+        } else {
+            format!("open {}", shown(path))
+        };
+        anyhow::Error::new(e).context(what)
+    })
+}
+
 /// A path for an error message: all of it up to 256 bytes, else its first
 /// and last 120 with `...` between. The command line is outside the
 /// budget, and a message that copied a path of 200 KB would hold it two or

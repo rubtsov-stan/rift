@@ -13,14 +13,13 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use anyhow::{Context, bail};
+use anyhow::bail;
 use rift_core::Error;
 use rift_core::unified::{DEFAULT_CONTEXT, Label, Options, quote_path};
 use rift_diff::GitDiffArgs;
 
 use crate::full::{self, Files};
 use crate::lfs::Pointer;
-use crate::source::FileSource;
 
 /// Git writes this for the side of an added or deleted file.
 const DEV_NULL: &str = "/dev/null";
@@ -188,11 +187,7 @@ fn run(cli: &GitDiffArgs) -> anyhow::Result<()> {
     let call = Call::parse(&cli.external)?;
     let old = content(&call.old, &call.old_path)?;
     let new = content(&call.new, &call.new_path)?;
-    let open = |p: &PathBuf| {
-        FileSource::open(p)
-            .map(Arc::new)
-            .with_context(|| format!("open {}", crate::source::shown(p)))
-    };
+    let open = |p: &PathBuf| crate::source::open(p).map(Arc::new);
     let files = Files {
         a: open(&old)?,
         b: open(&new)?,
