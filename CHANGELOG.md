@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `rift A -` with no file named `-` now says that standard input is not
+  read and to write it to a file first, instead of "No such file or
+  directory". The exit status is still 2 and stdout stays empty; a script
+  that matches the old text on stderr needs the new one.
 - `rift-mcp` answers `resources/list` and `prompts/list` with error
   -32601 (method not found) instead of empty lists, since it advertises
   only tools. This comes with rmcp 3.11.

@@ -13,13 +13,12 @@ mod summary;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use anyhow::Context;
 use clap::Parser;
 use rift_core::alloc::CountingAlloc;
 use rift_core::{Budget, BudgetExceeded, Bytes};
 use rift_diff::{Args, Command, FULL_DIFF_MEM};
 
-use crate::source::{FileSource, shown};
+use crate::source::{open, shown};
 
 #[global_allocator]
 static ALLOC: CountingAlloc = CountingAlloc;
@@ -96,8 +95,8 @@ fn run(args: &Args) -> anyhow::Result<ExitCode> {
         };
         return dir::run(path_a, path_b, args.mem, &opts);
     }
-    let a = FileSource::open(path_a).with_context(|| format!("open {}", shown(path_a)))?;
-    let b = FileSource::open(path_b).with_context(|| format!("open {}", shown(path_b)))?;
+    let a = open(path_a)?;
+    let b = open(path_b)?;
     if let Some(spec) = &args.key {
         return keyed::run(
             &a,
