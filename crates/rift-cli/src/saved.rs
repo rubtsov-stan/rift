@@ -31,6 +31,23 @@ impl Save {
         let mut tmp = path.as_os_str().to_owned();
         tmp.push(".tmp");
         let tmp = PathBuf::from(tmp);
+        let id = |(p, s): (&Path, &FileSource)| -> anyhow::Result<Identity> {
+            let meta = s.metadata().with_context(|| format!("stat {}", shown(p)))?;
+            Ok(identity(p, &meta))
+        };
+        let ids = [id(inputs[0])?, id(inputs[1])?];
+        // The save removes FILE.tmp and renames over FILE: neither may be
+        // an input.
+        for target in [path, tmp.as_path()] {
+            if let Ok(m) = std::fs::metadata(target) {
+                anyhow::ensure!(
+                    !ids.iter().any(|id| (id.dev, id.ino) == (m.dev(), m.ino())),
+                    "--save {}: {} is one of the files compared",
+                    shown(path),
+                    shown(target)
+                );
+            }
+        }
         // A `.tmp` left by an interrupted save is replaced. O_EXCL after
         // the removal never follows a symbolic link planted in its place.
         let _ = std::fs::remove_file(&tmp);
@@ -40,11 +57,6 @@ impl Save {
             .create_new(true)
             .open(&tmp)
             .with_context(|| format!("create {}", shown(&tmp)))?;
-        let id = |(p, s): (&Path, &FileSource)| -> anyhow::Result<Identity> {
-            let meta = s.metadata().with_context(|| format!("stat {}", shown(p)))?;
-            Ok(identity(p, &meta))
-        };
-        let ids = [id(inputs[0])?, id(inputs[1])?];
         Ok(Self {
             file,
             tmp,

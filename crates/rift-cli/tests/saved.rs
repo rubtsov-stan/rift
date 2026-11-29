@@ -127,6 +127,17 @@ fn what_cannot_be_saved_or_opened_is_refused() {
     let dirs = rift(&[t.dir.path(), t.dir.path(), p("--save"), &r], None);
     assert_eq!(dirs.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&dirs.stderr).contains("--save"));
+    for target in [t.a.clone(), t.dir.path().join("x")] {
+        // `x.tmp` is another name of A: saving to `x` would remove it.
+        if target != t.a {
+            std::fs::hard_link(&t.a, t.dir.path().join("x.tmp")).unwrap();
+        }
+        let before = std::fs::read(&t.a).unwrap();
+        let out = rift(&[&t.a, &t.b, p("--save"), &target], None);
+        assert_eq!(out.status.code(), Some(2), "{target:?}");
+        assert!(String::from_utf8_lossy(&out.stderr).contains("one of the files compared"));
+        assert_eq!(std::fs::read(&t.a).unwrap(), before);
+    }
     let garbage = rift(&[p("info"), &t.a], None);
     assert_eq!(garbage.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&garbage.stderr).contains("not a Rift result"));
