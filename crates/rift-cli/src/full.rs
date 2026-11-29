@@ -66,7 +66,7 @@ pub fn unified(
 ) -> anyhow::Result<ExitCode> {
     let start = Instant::now();
     let budget = crate::budget(mem, true);
-    // Before the diff, whose scheduler takes what the Refine half has left.
+    // Before the diff, which fills the chunk tables; it reserves nothing yet.
     let writer = save
         .map(|s| Writer::new(s, [files.a.len(), files.b.len()], &budget))
         .transpose()?;

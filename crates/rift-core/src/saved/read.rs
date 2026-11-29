@@ -222,15 +222,22 @@ impl<R: Source> SavedFile<R> {
     ) -> Result<(Vec<u64>, Reservation)> {
         let k = [kind::CHUNKS_A, kind::CHUNKS_B][side];
         let s = required(&self.sections, k)?;
-        let (raw, raw_held) = self.load(&s, budget, half)?;
         let held = budget.try_reserve(half, Bytes(s.length))?;
-        let table = raw
-            .as_chunks::<8>()
-            .0
-            .iter()
-            .map(|c| u64::from_le_bytes(*c))
-            .collect();
-        drop((raw, raw_held));
+        let mut table =
+            vec![0u64; usize::try_from(s.length / 8).map_err(|_| corrupt("table too long"))?];
+        let (mut hash, mut buf) = (Xxh3::new(), [0u8; 4096]);
+        for (k, part) in table.chunks_mut(buf.len() / 8).enumerate() {
+            let bytes = &mut buf[..part.len() * 8];
+            self.src
+                .read_exact_at(bytes, ByteOffset(s.offset + (k * 4096) as u64))?;
+            hash.update(bytes);
+            for (v, c) in part.iter_mut().zip(bytes.as_chunks::<8>().0) {
+                *v = u64::from_le_bytes(*c);
+            }
+        }
+        if !sum_ok(hash.digest(), s.hash) {
+            return Err(corrupt("checksum of a chunk table"));
+        }
         Ok((table, held))
     }
 

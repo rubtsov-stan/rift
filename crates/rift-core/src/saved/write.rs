@@ -41,9 +41,12 @@ struct Entry {
 /// result; a caller that writes to a temporary file and renames it after
 /// `finish` never leaves a partial result under the final name.
 ///
-/// Memory: a block buffer of [`BLOCK_TARGET`] bytes and room for
-/// [`MAX_SECTIONS`] entries from the Refine half, taken in `new`, and the
-/// block index from the Skeleton half, grown as blocks close.
+/// Memory, all from the Skeleton half and none of it before the first
+/// segment, so a diff built after `new` gets the same budget as without a
+/// writer: a block buffer of [`BLOCK_TARGET`] bytes and room for
+/// [`MAX_SECTIONS`] entries, taken when the first segment or section
+/// arrives, and the block index, grown as blocks close. By then the
+/// diff's samples have left that half.
 pub struct Writer<'s> {
     sink: &'s dyn Sink,
     sizes: [u64; 2],
@@ -65,8 +68,7 @@ pub struct Writer<'s> {
     next: [u64; 5],
     meta: Meta,
     budget: Budget,
-    _refine: Reservation,
-    index: Reservation,
+    held: Reservation,
 }
 
 impl std::fmt::Debug for Writer<'_> {
@@ -81,16 +83,13 @@ impl std::fmt::Debug for Writer<'_> {
 impl<'s> Writer<'s> {
     /// A writer for the result of two files of `sizes` bytes.
     ///
+    /// Takes no memory yet.
+    ///
     /// # Errors
     ///
-    /// [`Error::Budget`] when the Refine half cannot hold the block buffer
-    /// and the section table.
+    /// None today; the result type leaves room for a writer that reserves.
     pub fn new(sink: &'s dyn Sink, sizes: [Bytes; 2], budget: &Budget) -> Result<Self> {
-        let refine = budget.try_reserve(
-            Half::Refine,
-            Bytes(BLOCK_TARGET + MAX_SECTIONS as u64 * size_of::<Entry>() as u64),
-        )?;
-        let index = budget.try_reserve(Half::Skeleton, Bytes(0))?;
+        let held = budget.try_reserve(Half::Skeleton, Bytes(0))?;
         let sizes = [sizes[0].0, sizes[1].0];
         let chunks = sizes.map(|s| chunk_count(s, CHUNK_SHIFT));
         let start = HEADER_BYTES + 8 * (chunks[0] + chunks[1]);
@@ -99,8 +98,8 @@ impl<'s> Writer<'s> {
             sizes,
             chunks,
             pos: start,
-            buf: Vec::with_capacity(BLOCK_TARGET as usize),
-            sections: Vec::with_capacity(MAX_SECTIONS),
+            buf: Vec::new(),
+            sections: Vec::new(),
             section: Xxh3::new(),
             block: None,
             block_len: 0,
@@ -110,9 +109,20 @@ impl<'s> Writer<'s> {
             next: [0; 5],
             meta: Meta::default(),
             budget: budget.clone(),
-            _refine: refine,
-            index,
+            held,
         })
+    }
+
+    /// Takes the block buffer and the section table, once.
+    fn ready(&mut self) -> Result<()> {
+        if self.buf.capacity() == 0 {
+            self.held.grow(Bytes(
+                BLOCK_TARGET + MAX_SECTIONS as u64 * size_of::<Entry>() as u64,
+            ))?;
+            self.buf = Vec::with_capacity(BLOCK_TARGET as usize);
+            self.sections = Vec::with_capacity(MAX_SECTIONS);
+        }
+        Ok(())
     }
 
     /// Where the scan writes the chunk hashes of A and of B.
@@ -134,6 +144,7 @@ impl<'s> Writer<'s> {
     /// segment or its script does not cover it; [`Error::Budget`] when the
     /// block index cannot grow; [`Error::Write`] from the sink.
     pub fn push(&mut self, seg: &Segment, bytes: [u64; 2], hunk: Option<&Hunk>) -> Result<()> {
+        self.ready()?;
         let [n, la, lb, ba, bb] = self.next;
         if self.segments_done {
             return Err(Error::InvalidScript(format!(
@@ -219,6 +230,7 @@ impl<'s> Writer<'s> {
     /// [`Error::Saved`] when the section table is full; [`Error::Write`]
     /// from the sink.
     pub fn section(&mut self, kind: u16, critical: bool, data: &[u8]) -> Result<()> {
+        self.ready()?;
         self.end_segments()?;
         let start = self.begin();
         self.emit(data, false)?;
@@ -241,6 +253,7 @@ impl<'s> Writer<'s> {
         indexes: [&LineIndex; 2],
         moves: &Moves,
     ) -> Result<()> {
+        self.ready()?;
         let [_, la, lb, ba, bb] = self.next;
         if [ba, bb] != self.sizes || [la, lb] != indexes.map(LineIndex::line_count) {
             return Err(Error::InvalidScript(format!(
@@ -416,14 +429,16 @@ impl<'s> Writer<'s> {
     fn open_block(&mut self) -> Result<()> {
         if self.blocks.len() == self.blocks.capacity() {
             let extra = self.blocks.len().max(16);
-            self.index.grow(Bytes(extra as u64 * BLOCK_ENTRY_BYTES))?;
-            self.blocks.try_reserve_exact(extra).map_err(|_| {
-                Error::Budget(crate::BudgetExceeded {
+            let bytes = Bytes(extra as u64 * BLOCK_ENTRY_BYTES);
+            self.held.grow(bytes)?;
+            if self.blocks.try_reserve_exact(extra).is_err() {
+                self.held.shrink(bytes);
+                return Err(Error::Budget(crate::BudgetExceeded {
                     half: Half::Skeleton,
-                    requested: Bytes(extra as u64 * BLOCK_ENTRY_BYTES),
+                    requested: bytes,
                     available: self.budget.available(Half::Skeleton),
-                })
-            })?;
+                }));
+            }
         }
         let [n, la, lb, ba, bb] = self.next;
         self.blocks.push([n, la, lb, self.end_pos()]);

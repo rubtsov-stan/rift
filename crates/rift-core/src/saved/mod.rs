@@ -17,11 +17,11 @@
 //! The core stays free of the file system: [`Writer`] writes through a
 //! [`Sink`], [`SavedFile`] reads through a [`Source`].
 //!
-//! Memory. Writing: the block buffer and the section table from the
-//! Refine half, taken before the diff so the scheduler gets what is left;
-//! the block index, 32 bytes per block of about 64 KiB, from the Skeleton
-//! half, which the samples have left by the time blocks are written. The
-//! chunk tables are written in place by the scan and take no heap.
+//! Memory. Writing: the block buffer, the section table and the block
+//! index (32 bytes per block of about 64 KiB) from the Skeleton half,
+//! taken only once segments arrive, when the samples have left that half;
+//! the diff gets the same budget with or without a writer. The chunk
+//! tables are written in place by the scan and take no heap.
 //! Opening: see [`SavedDiff`].
 
 // The format names the two files a and b, and its fields after them.

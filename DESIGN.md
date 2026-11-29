@@ -1016,11 +1016,13 @@ order, as it reaches each one. Before the footer the CLI compares both
 files' identity with the one taken at open and saves nothing if either
 changed; it writes `FILE.tmp`, syncs it and renames it.
 
-Memory of a save. Refine half: one 64 KiB block buffer and the section
-table, reserved before the diff, so the scheduler takes what is left as
-before. Skeleton half: the block index, 32 bytes per block of about
-64 KiB of result, grown as blocks close; the samples have been released
-by then. The chunk tables take no heap. The line indexes and the moved
+Memory of a save, all in the Skeleton half and none of it before the
+first segment is written, so the diff gets the same budget, and prints
+the same bytes, with or without `--save`: one 64 KiB block buffer, the
+section table, and the block index, 32 bytes per block of about 64 KiB
+of result, grown as blocks close. The samples have been released by
+then. A half too full for them refuses the save with a `--mem` to rerun
+with, and the diff printed before the refusal is still the same. The chunk tables take no heap. The line indexes and the moved
 blocks are written from what the diff holds.
 
 Memory of an open. Skeleton half: the segment map with each segment's
