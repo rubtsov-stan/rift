@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Validates a transcript of `rift serve` against the protocol's schemas,
-// with the validator of editors/vscode/test/check-mock.js, loaded from its
-// source so there is one validator. No dependencies.
+// with the validator check-mock.js also uses, scripts/json-schema-subset.js.
+// No dependencies.
 //
 // Usage: node check-transcript.js TRANSCRIPT. The transcript has one JSON
 // object per line: {"from": "client" | "server", "method": M, "message": MSG}.
@@ -19,13 +19,9 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const SCHEMAS = path.join(ROOT, 'docs', 'protocol');
-const source = fs.readFileSync(path.join(ROOT, 'editors', 'vscode', 'test', 'check-mock.js'), 'utf8');
-const start = source.indexOf('// --- a JSON Schema subset');
-const end = source.indexOf('// --- 1 and 2');
-assert(start >= 0 && end > start, 'check-mock.js has moved its validator');
-// eslint-disable-next-line no-new-func
-const load = new Function('assert', 'fs', 'path', 'SCHEMAS', `${source.slice(start, end)}\nreturn { schemas, validate, checkKeywords };`);
-const { schemas, validate, checkKeywords } = load(assert, fs, path, SCHEMAS);
+const { load, checkKeywords, validator } = require(path.join(ROOT, 'scripts', 'json-schema-subset.js'));
+const schemas = load(SCHEMAS);
+const { validate } = validator(schemas);
 for (const [f, s] of schemas) checkKeywords(s, f);
 
 function valid(file, value, what) {

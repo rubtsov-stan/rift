@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hunk.json",
+  "title": "One differing segment of the map, with its edit script",
+  "type": "object",
+  "properties": {
+    "t": {"const": "hunk"},
+    "file": {"description": "the path under both directories, directory mode only", "type": "string", "minLength": 1},
+    "seg": {"description": "the segment's index in the map, the number serve's hunk takes", "$ref": "defs.json#/$defs/count"},
+    "status": {"enum": ["differs", "approx"]},
+    "reason": {"description": "why the segment is approximate; with status approx only", "$ref": "defs.json#/$defs/approx_reason"},
+    "a": {"$ref": "defs.json#/$defs/range"},
+    "b": {"$ref": "defs.json#/$defs/range"},
+    "a_bytes": {"description": "--offsets", "$ref": "defs.json#/$defs/byte_range"},
+    "b_bytes": {"description": "--offsets", "$ref": "defs.json#/$defs/byte_range"},
+    "edits": {
+      "description": "Contiguous runs covering both ranges: = and - runs add up to a.count, = and + runs to b.count. An approximate hunk is one - run and one + run.",
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "defs.json#/$defs/edit"}
+    },
+    "lines": {
+      "description": "--text: the lines of the hunk and of --context, in order",
+      "type": "array",
+      "items": {"$ref": "defs.json#/$defs/text_line"}
+    }
+  },
+  "required": ["t", "seg", "status", "a", "b", "edits"],
+  "additionalProperties": false
+}

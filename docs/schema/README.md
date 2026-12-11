@@ -1,0 +1,42 @@
+# rift-diff/v1
+
+The machine-readable output of a diff: NDJSON, one JSON object per line,
+written as the run goes. Not written by Rift yet; the CLI gains it as
+`--format ndjson` (#161). Experimental until Rift 1.0.
+
+Each record has a type `t`, and the stream has this order:
+
+1. `header`: the schema (`rift-diff/v1`), the Rift version, the mode, the
+   arguments as given, `--mem`, and each file's path, size and modification
+   time (`mtime_s` and `mtime_nsec`; a directory has its path only); a file hash only with `--hash xxh3` or
+   `--hash sha256`. A hash identifies a file; it is never used as equality
+   inside the diff.
+2. `move`: the moved blocks, as two ranges of the same length, ordered by
+   A. The move search runs over the map before any segment is refined, so
+   they are all known before the first hunk.
+3. The records of the mode:
+   - `lines`: a `hunk` per differing segment, in file order: the segment's
+     index (`seg`), `status` (`differs`, or `approx` with a `reason`), both
+     ranges, and the edit script as runs `[op, lines]` (`=`, `-`, `+`).
+     `--offsets` adds byte ranges and a byte count to each run; `--text` adds
+     the lines, where `eol: "none"` marks a last line without a newline.
+   - `key`: a `key` record per key added (`+`), removed (`-`) or changed
+     (`~`), with its lines, and records and fields when asked for.
+   - `dirs`: a `file` record per path that differs, a changed file's `hunk`
+     records after it, carrying its path.
+4. `error`, if the run fails after the header.
+5. `footer`: the exit status (0 identical, 1 different, 2 trouble) and the
+   totals. A stream without a footer was cut off.
+
+Conventions, as in `rift serve` and `rift-mcp`: lines are 1-based, a range is
+`{"start": s, "count": n}` (an empty range sits before `start`), every
+integer is below 2^53, and optional flags that would be `false` are left out.
+
+Stability: within v1, changes only add (new optional fields, record types,
+values); a consumer ignores what it does not know. Anything else is v2.
+
+The schemas are JSON Schema (draft 2020-12), one file per record type, with
+shared definitions in `defs.json`. `examples/` holds a stream for each mode.
+`node scripts/check-output-schema.js` checks every example against the
+schemas and against the rules a schema cannot state (record order, edit runs
+covering their ranges, footer totals matching the records); CI runs it.

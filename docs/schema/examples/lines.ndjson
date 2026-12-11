@@ -1,0 +1,5 @@
+{"t":"header","schema":"rift-diff/v1","rift":"0.5.0","mem_bytes":268435456,"mode":"lines","args":["a.sql","b.sql"],"context":3,"a":{"path":"a.sql","bytes":4100,"mtime_s":1765449600,"mtime_nsec":123456789},"b":{"path":"b.sql","bytes":4180,"mtime_s":1765449600,"mtime_nsec":123456789}}
+{"t":"move","a":{"start":11,"count":2},"b":{"start":42,"count":2}}
+{"t":"hunk","seg":1,"status":"differs","a":{"start":10,"count":3},"b":{"start":10,"count":4},"edits":[["=",1],["-",2],["+",3]]}
+{"t":"hunk","seg":3,"status":"approx","reason":"cutoff","a":{"start":40,"count":5},"b":{"start":41,"count":6},"edits":[["-",5],["+",6]]}
+{"t":"footer","exit":1,"a":{"lines":100},"b":{"lines":102},"equal":{"segments":3,"a_lines":92,"b_lines":92},"differs":{"segments":1,"a_lines":3,"b_lines":4},"approx":{"segments":1,"a_lines":5,"b_lines":6,"by_reason":{"cutoff":1}},"moves":{"state":"found","blocks":1,"lines":2},"peak_heap_bytes":1048576}
