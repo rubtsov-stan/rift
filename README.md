@@ -141,6 +141,10 @@ in [DESIGN.md](DESIGN.md).
 
 What's next: <https://rubtsov-stan.github.io/rift/roadmap/>
 
+Planned: a machine-readable diff (`--format ndjson`) that pipelines can
+read and that can keep a change history across a chain of dumps
+([#161](https://github.com/rubtsov-stan/rift/issues/161)).
+
 ## What is guaranteed
 
 - The output is a correct edit script: applied to the first file it
