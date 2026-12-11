@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "move.json",
+  "title": "A moved block: two ranges of the same length holding the same bytes",
+  "description": "Annotates the diff and never changes the edit script. As the serve protocol's moves blocks.",
+  "type": "object",
+  "properties": {
+    "t": {"const": "move"},
+    "a": {"$ref": "defs.json#/$defs/range"},
+    "b": {"$ref": "defs.json#/$defs/range"}
+  },
+  "required": ["t", "a", "b"],
+  "additionalProperties": false
+}

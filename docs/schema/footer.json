@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "footer.json",
+  "title": "Last record of a rift-diff/v1 stream; a stream without it was cut off",
+  "type": "object",
+  "properties": {
+    "t": {"const": "footer"},
+    "exit": {"description": "the status the process exits with: 0 identical, 1 different, 2 trouble", "enum": [0, 1, 2]},
+    "a": {"type": "object", "properties": {"lines": {"$ref": "defs.json#/$defs/count"}}, "required": ["lines"], "additionalProperties": false},
+    "b": {"type": "object", "properties": {"lines": {"$ref": "defs.json#/$defs/count"}}, "required": ["lines"], "additionalProperties": false},
+    "equal": {"$ref": "defs.json#/$defs/tally"},
+    "differs": {"$ref": "defs.json#/$defs/tally"},
+    "approx": {
+      "type": "object",
+      "properties": {
+        "segments": {"$ref": "defs.json#/$defs/count"},
+        "a_lines": {"$ref": "defs.json#/$defs/count"},
+        "b_lines": {"$ref": "defs.json#/$defs/count"},
+        "by_reason": {
+          "type": "object",
+          "properties": {"cutoff": {"$ref": "defs.json#/$defs/count"}, "no_anchor": {"$ref": "defs.json#/$defs/count"}, "budget": {"$ref": "defs.json#/$defs/count"}},
+          "additionalProperties": false
+        }
+      },
+      "required": ["segments", "a_lines", "b_lines", "by_reason"],
+      "additionalProperties": false
+    },
+    "moves": {
+      "type": "object",
+      "properties": {
+        "state": {"description": "as the serve protocol's moves; clients tolerate values they do not know", "enum": ["found", "partial", "off", "skipped"]},
+        "blocks": {"$ref": "defs.json#/$defs/count"},
+        "lines": {"$ref": "defs.json#/$defs/count"}
+      },
+      "required": ["state", "blocks", "lines"],
+      "additionalProperties": false
+    },
+    "keys": {
+      "description": "key mode",
+      "type": "object",
+      "properties": {
+        "added": {"$ref": "defs.json#/$defs/count"}, "removed": {"$ref": "defs.json#/$defs/count"}, "changed": {"$ref": "defs.json#/$defs/count"},
+        "a_records": {"$ref": "defs.json#/$defs/count"}, "b_records": {"$ref": "defs.json#/$defs/count"}, "passes": {"$ref": "defs.json#/$defs/count"}
+      },
+      "required": ["added", "removed", "changed", "a_records", "b_records", "passes"],
+      "additionalProperties": false
+    },
+    "files": {
+      "description": "directory mode",
+      "type": "object",
+      "properties": {
+        "changed": {"$ref": "defs.json#/$defs/count"}, "only_a": {"$ref": "defs.json#/$defs/count"}, "only_b": {"$ref": "defs.json#/$defs/count"},
+        "type": {"$ref": "defs.json#/$defs/count"}, "symlink": {"$ref": "defs.json#/$defs/count"}, "same": {"$ref": "defs.json#/$defs/count"}
+      },
+      "required": ["changed", "only_a", "only_b", "type", "symlink", "same"],
+      "additionalProperties": false
+    },
+    "peak_heap_bytes": {"$ref": "defs.json#/$defs/count"}
+  },
+  "required": ["t", "exit"],
+  "additionalProperties": false
+}

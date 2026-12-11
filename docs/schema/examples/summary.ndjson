@@ -1,0 +1,3 @@
+{"t":"header","schema":"rift-diff/v1","rift":"0.5.0","mem_bytes":268435456,"mode":"lines","summary":true,"args":["--summary","--format","ndjson","a.sql","b.sql"],"a":{"path":"a.sql","bytes":1073741876,"mtime_s":1765449600,"mtime_nsec":123456789},"b":{"path":"b.sql","bytes":1074747414,"mtime_s":1765449600,"mtime_nsec":123456789}}
+{"t":"move","a":{"start":21558,"count":3},"b":{"start":22435,"count":3}}
+{"t":"footer","exit":1,"a":{"lines":13327101},"b":{"lines":13337797},"equal":{"segments":6512,"a_lines":12357315,"b_lines":12357315},"differs":{"segments":6753,"a_lines":969786,"b_lines":980482},"approx":{"segments":0,"a_lines":0,"b_lines":0,"by_reason":{}},"moves":{"state":"found","blocks":1,"lines":3},"peak_heap_bytes":76389976}

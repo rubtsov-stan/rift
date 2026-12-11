@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "file.json",
+  "title": "A path that differs between the two directories, directory mode only",
+  "description": "A changed file's hunk records follow it and carry its path.",
+  "type": "object",
+  "properties": {
+    "t": {"const": "file"},
+    "path": {"type": "string", "minLength": 1},
+    "status": {"enum": ["changed", "only_a", "only_b", "type", "symlink"]},
+    "a": {"description": "status type: what the path is under A", "enum": ["file", "dir", "symlink", "other"]},
+    "b": {"description": "status type: what the path is under B", "enum": ["file", "dir", "symlink", "other"]}
+  },
+  "required": ["t", "path", "status"],
+  "additionalProperties": false
+}

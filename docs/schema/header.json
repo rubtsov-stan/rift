@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "header.json",
+  "title": "First record of a rift-diff/v1 stream",
+  "type": "object",
+  "properties": {
+    "t": {"const": "header"},
+    "schema": {"const": "rift-diff/v1"},
+    "rift": {"description": "the Rift version that wrote the stream", "type": "string", "minLength": 1},
+    "mode": {"description": "lines (hunk records), key (key records) or dirs (file and hunk records)", "enum": ["lines", "key", "dirs"]},
+    "summary": {"description": "--summary: no hunk records, the footer has the totals", "const": true},
+    "args": {"description": "the arguments as given", "type": "array", "items": {"type": "string"}},
+    "mem_bytes": {"$ref": "defs.json#/$defs/count"},
+    "context": {"description": "equal lines shown around a hunk with --text", "$ref": "defs.json#/$defs/count"},
+    "key": {"description": "the --key spec, key mode only", "type": "string", "minLength": 1},
+    "a": {"description": "a file, or a directory in dirs mode", "oneOf": [{"$ref": "defs.json#/$defs/file"}, {"$ref": "defs.json#/$defs/dir"}]},
+    "b": {"description": "a file, or a directory in dirs mode", "oneOf": [{"$ref": "defs.json#/$defs/file"}, {"$ref": "defs.json#/$defs/dir"}]}
+  },
+  "required": ["t", "schema", "rift", "mode", "args", "mem_bytes", "a", "b"],
+  "additionalProperties": false
+}

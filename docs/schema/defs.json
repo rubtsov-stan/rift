@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs.json",
+  "title": "Shared definitions of rift-diff/v1",
+  "$defs": {
+    "count": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "line": {"description": "1-based line number", "type": "integer", "minimum": 1, "maximum": 9007199254740991},
+    "range": {
+      "description": "Lines start to start + count - 1; count 0 sits before line start",
+      "type": "object",
+      "properties": {"start": {"$ref": "#/$defs/line"}, "count": {"$ref": "#/$defs/count"}},
+      "required": ["start", "count"],
+      "additionalProperties": false
+    },
+    "byte_range": {
+      "description": "Bytes start to start + count - 1, start 0-based",
+      "type": "object",
+      "properties": {"start": {"$ref": "#/$defs/count"}, "count": {"$ref": "#/$defs/count"}},
+      "required": ["start", "count"],
+      "additionalProperties": false
+    },
+    "op": {"description": "= in both files, - only in A, + only in B", "enum": ["=", "-", "+"]},
+    "edit": {
+      "description": "A run of the edit script: [op, lines] or, with --offsets, [op, lines, bytes]; at least one line, and never the op of the run before it",
+      "type": "array",
+      "prefixItems": [{"$ref": "#/$defs/op"}, {"$ref": "#/$defs/line"}, {"$ref": "#/$defs/count"}],
+      "minItems": 2,
+      "maxItems": 3
+    },
+    "text_line": {
+      "description": "A line with --text, in the serve protocol's line shape plus its op",
+      "type": "object",
+      "properties": {
+        "op": {"$ref": "#/$defs/op"},
+        "text": {"description": "the line without its terminator, UTF-8 with invalid sequences replaced by U+FFFD", "type": "string"},
+        "bytes": {"description": "the full length of the line in the file, terminator excluded", "$ref": "#/$defs/count"},
+        "eol": {"description": "none is a last line without a terminator", "enum": ["lf", "crlf", "none"]},
+        "lossy": {"const": true},
+        "truncated": {"const": true},
+        "moved": {"const": true}
+      },
+      "required": ["op", "text", "bytes", "eol"],
+      "additionalProperties": false
+    },
+    "approx_reason": {"enum": ["cutoff", "no_anchor", "budget"]},
+    "file": {
+      "description": "One input as the run saw it. The hash only with --hash; it identifies the file and is never used as equality inside the diff.",
+      "type": "object",
+      "properties": {
+        "path": {"description": "the path as given", "type": "string"},
+        "bytes": {"$ref": "#/$defs/count"},
+        "mtime_s": {"description": "modification time, seconds since the Unix epoch", "type": "integer"},
+        "mtime_nsec": {"type": "integer", "minimum": 0, "maximum": 999999999},
+        "xxh3_128": {"description": "32 lowercase hex digits", "type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "sha256": {"description": "64 lowercase hex digits", "type": "string", "pattern": "^[0-9a-f]{64}$"}
+      },
+      "required": ["path", "bytes", "mtime_s", "mtime_nsec"],
+      "additionalProperties": false
+    },
+    "dir": {
+      "description": "A directory input, directory mode only",
+      "type": "object",
+      "properties": {"path": {"description": "the path as given", "type": "string"}},
+      "required": ["path"],
+      "additionalProperties": false
+    },
+    "tally": {
+      "type": "object",
+      "properties": {"segments": {"$ref": "#/$defs/count"}, "a_lines": {"$ref": "#/$defs/count"}, "b_lines": {"$ref": "#/$defs/count"}},
+      "required": ["segments", "a_lines", "b_lines"],
+      "additionalProperties": false
+    }
+  }
+}

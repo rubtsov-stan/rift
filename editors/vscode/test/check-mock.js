@@ -4,8 +4,8 @@
 // failure. No dependencies.
 //
 // 1. Every schema under docs/protocol/ parses and uses only the keywords
-//    the validator below knows, so a keyword it would skip cannot hide a
-//    hole.
+//    the validator in scripts/json-schema-subset.js knows, so a keyword it
+//    would skip cannot hide a hole.
 // 2. The fixture's answers validate against the result schemas.
 // 3. The mock server, driven over Content-Length framing, answers a
 //    scripted session; every message it sends validates against
@@ -21,94 +21,9 @@ const { spawn } = require('child_process');
 const SCHEMAS = path.join(__dirname, '..', '..', '..', 'docs', 'protocol');
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixture.json'), 'utf8'));
 
-// --- a JSON Schema subset ------------------------------------------------
-
-const schemas = new Map();
-for (const f of fs.readdirSync(SCHEMAS).filter((f) => f.endsWith('.json'))) {
-  schemas.set(f, JSON.parse(fs.readFileSync(path.join(SCHEMAS, f), 'utf8')));
-}
-
-const ANNOTATIONS = new Set(['$schema', '$id', '$defs', 'title', 'description']);
-const KEYWORDS = new Set([
-  '$ref', 'type', 'properties', 'required', 'additionalProperties', 'items',
-  'enum', 'const', 'minimum', 'maximum', 'minLength', 'oneOf',
-]);
-
-function checkKeywords(schema, where) {
-  if (typeof schema !== 'object' || schema === null) throw new Error(`${where}: not a schema`);
-  for (const [k, v] of Object.entries(schema)) {
-    if (!KEYWORDS.has(k) && !ANNOTATIONS.has(k)) throw new Error(`${where}: unsupported keyword ${k}`);
-    if (k === 'properties' || k === '$defs') {
-      for (const [name, sub] of Object.entries(v)) checkKeywords(sub, `${where}/${k}/${name}`);
-    } else if (k === 'items') {
-      checkKeywords(v, `${where}/items`);
-    } else if (k === 'oneOf') {
-      v.forEach((sub, i) => checkKeywords(sub, `${where}/oneOf/${i}`));
-    } else if (k === 'additionalProperties' && v !== false && v !== true) {
-      throw new Error(`${where}: additionalProperties must be false, or true where names are open on purpose`);
-    }
-  }
-}
-
-function resolve(ref, file) {
-  const [target, pointer = ''] = ref.split('#');
-  const name = target || file;
-  let node = schemas.get(name);
-  if (!node) throw new Error(`${file}: $ref to unknown ${ref}`);
-  for (const part of pointer.split('/').filter(Boolean)) {
-    node = node[part];
-    if (node === undefined) throw new Error(`${file}: $ref ${ref} does not resolve`);
-  }
-  return { schema: node, file: name };
-}
-
-const typeOf = (v) =>
-  v === null ? 'null' : Array.isArray(v) ? 'array' : Number.isInteger(v) ? 'integer' : typeof v;
-
-// Errors as a list of "path: message"; empty means valid.
-function validate(schema, value, file, at = '$') {
-  const errs = [];
-  if (schema.$ref) {
-    const r = resolve(schema.$ref, file);
-    errs.push(...validate(r.schema, value, r.file, at));
-  }
-  if (schema.type !== undefined) {
-    const types = [].concat(schema.type);
-    const t = typeOf(value);
-    if (!types.includes(t) && !(t === 'integer' && types.includes('number'))) {
-      return [...errs, `${at}: ${t} is not ${types.join('|')}`];
-    }
-  }
-  if ('const' in schema && JSON.stringify(schema.const) !== JSON.stringify(value)) {
-    errs.push(`${at}: not ${JSON.stringify(schema.const)}`);
-  }
-  if (schema.enum && !schema.enum.some((e) => JSON.stringify(e) === JSON.stringify(value))) {
-    errs.push(`${at}: ${JSON.stringify(value)} not in ${JSON.stringify(schema.enum)}`);
-  }
-  if (typeof value === 'number') {
-    if (schema.minimum !== undefined && value < schema.minimum) errs.push(`${at}: below ${schema.minimum}`);
-    if (schema.maximum !== undefined && value > schema.maximum) errs.push(`${at}: above ${schema.maximum}`);
-  }
-  if (typeof value === 'string' && schema.minLength !== undefined && value.length < schema.minLength) {
-    errs.push(`${at}: shorter than ${schema.minLength}`);
-  }
-  if (typeOf(value) === 'object') {
-    for (const k of schema.required || []) if (!(k in value)) errs.push(`${at}: missing ${k}`);
-    for (const [k, v] of Object.entries(value)) {
-      const sub = schema.properties && schema.properties[k];
-      if (sub) errs.push(...validate(sub, v, file, `${at}.${k}`));
-      else if (schema.additionalProperties === false) errs.push(`${at}: unexpected ${k}`);
-    }
-  }
-  if (Array.isArray(value) && schema.items) {
-    value.forEach((v, i) => errs.push(...validate(schema.items, v, file, `${at}[${i}]`)));
-  }
-  if (schema.oneOf) {
-    const ok = schema.oneOf.filter((s) => validate(s, value, file, at).length === 0).length;
-    if (ok !== 1) errs.push(`${at}: matches ${ok} of oneOf, not 1`);
-  }
-  return errs;
-}
+const { load, checkKeywords, validator } = require('../../../scripts/json-schema-subset.js');
+const schemas = load(SCHEMAS);
+const { validate } = validator(schemas);
 
 function valid(file, value, what) {
   const errs = validate(schemas.get(file), value, file);

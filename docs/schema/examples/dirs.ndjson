@@ -1,0 +1,6 @@
+{"t":"header","schema":"rift-diff/v1","rift":"0.5.0","mem_bytes":268435456,"mode":"dirs","args":["A","B"],"context":3,"a":{"path":"A"},"b":{"path":"B"}}
+{"t":"file","path":"added.txt","status":"only_b"}
+{"t":"file","path":"fd","status":"type","a":"dir","b":"file"}
+{"t":"file","path":"sub/changed.txt","status":"changed"}
+{"t":"hunk","file":"sub/changed.txt","seg":1,"status":"differs","a":{"start":2,"count":1},"b":{"start":2,"count":1},"edits":[["-",1],["+",1]]}
+{"t":"footer","exit":1,"files":{"changed":1,"only_a":0,"only_b":1,"type":1,"symlink":0,"same":2},"peak_heap_bytes":1048576}

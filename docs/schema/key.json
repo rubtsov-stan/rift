@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "key.json",
+  "title": "A key added, removed or changed, key mode only",
+  "type": "object",
+  "properties": {
+    "t": {"const": "key"},
+    "op": {"description": "+ added, - removed, ~ changed, as in the text output", "enum": ["+", "-", "~"]},
+    "key": {"type": "string"},
+    "key_truncated": {"const": true},
+    "table": {"description": "the COPY table of a copy: key", "type": ["string", "null"]},
+    "a_line": {"oneOf": [{"$ref": "defs.json#/$defs/line"}, {"type": "null"}]},
+    "b_line": {"oneOf": [{"$ref": "defs.json#/$defs/line"}, {"type": "null"}]},
+    "a_record": {"description": "--show-records", "type": "string"},
+    "b_record": {"description": "--show-records", "type": "string"},
+    "records_truncated": {"const": true},
+    "fields": {
+      "description": "--show-fields: the fields that differ, named by header, member or column number",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {"name": {"type": "string"}, "a": {"type": ["string", "null"]}, "b": {"type": ["string", "null"]}},
+        "required": ["name", "a", "b"],
+        "additionalProperties": false
+      }
+    },
+    "fields_more": {"description": "more fields differ than were listed", "const": true}
+  },
+  "required": ["t", "op", "key", "table", "a_line", "b_line"],
+  "additionalProperties": false
+}
