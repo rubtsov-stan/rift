@@ -408,15 +408,7 @@ impl<A: Source + Send + ?Sized + 'static, B: Source + Send + ?Sized + 'static> D
             if first_visit {
                 front.set(Some(i));
             }
-            // The window moves a quarter of its length at a time: each move
-            // takes the queue lock the workers share.
-            if window.get().is_none_or(|w| i >= w + ahead / 4) {
-                window.set(Some(i));
-                let last = &segs[(i + ahead).min(n - 1)];
-                let start = segs[i].a.start.0.saturating_sub(1);
-                self.sched
-                    .set_visible(LineNo(start)..LineNo(last.a.end.0.max(start + 1)));
-            }
+            self.aim_ahead(i, ahead, &window);
             let h = self.sched.wait_hunk(i)?;
             if first_visit && let Some(reason) = h.approx {
                 let (s, l) = approx.get();
@@ -448,6 +440,89 @@ impl<A: Source + Send + ?Sized + 'static, B: Source + Send + ?Sized + 'static> D
             approx_reasons: reasons.get(),
         })
     }
+
+    /// Calls `f` on every segment that is not equal, in file order, with
+    /// its hunk once refined, as [`write_unified`](Self::write_unified)
+    /// walks them: background refinement off, the workers kept a few
+    /// segments ahead. Equal segments are skipped without being queued.
+    ///
+    /// Memory: nothing of its own; `f` reads lines through the front end's
+    /// readers, whose buffers the Refine half already holds, and a hunk is
+    /// held only while `f` runs.
+    ///
+    /// # Errors
+    ///
+    /// A failed refinement, as for [`try_hunk`](Self::try_hunk), and what
+    /// `f` returns; the walk stops at the first.
+    pub fn for_each_hunk(&self, mut f: impl FnMut(HunkVisit<'_>) -> Result<()>) -> Result<()> {
+        let segs = self.sched.segments();
+        self.sched.set_background(false);
+        let ahead = AHEAD_PER_WORKER * self.threads;
+        let window = Cell::new(None);
+        let lines_a = Sought {
+            lines: &self.lines_a,
+            segs,
+            starts: &self.starts,
+            side: 0,
+        };
+        let lines_b = Sought {
+            lines: &self.lines_b,
+            segs,
+            starts: &self.starts,
+            side: 1,
+        };
+        // Where the last segment ends.
+        let lens = [
+            ByteOffset(self.lines_a.source().len().0),
+            ByteOffset(self.lines_b.source().len().0),
+        ];
+        for (i, seg) in segs.iter().enumerate() {
+            if seg.status == SegmentStatus::Equal {
+                continue;
+            }
+            self.aim_ahead(i, ahead, &window);
+            let hunk = self.sched.wait_hunk(i)?;
+            let end = self.starts.get(i + 1).copied().unwrap_or(lens);
+            let start = self.starts[i];
+            f(HunkVisit {
+                index: i,
+                hunk: &hunk,
+                bytes: [start[0]..end[0], start[1]..end[1]],
+                lines_a: &lines_a,
+                lines_b: &lines_b,
+            })?;
+        }
+        Ok(())
+    }
+
+    /// Moves the scheduler's visible window to start at segment `i` and
+    /// span `ahead` segments, once the writer is a quarter of the window
+    /// past where it last moved: each move takes the queue lock the
+    /// workers share.
+    fn aim_ahead(&self, i: usize, ahead: usize, window: &Cell<Option<usize>>) {
+        if window.get().is_none_or(|w| i >= w + ahead / 4) {
+            let segs = self.sched.segments();
+            window.set(Some(i));
+            let last = &segs[(i + ahead).min(segs.len() - 1)];
+            let start = segs[i].a.start.0.saturating_sub(1);
+            self.sched
+                .set_visible(LineNo(start)..LineNo(last.a.end.0.max(start + 1)));
+        }
+    }
+}
+
+/// A segment that is not equal, as [`Diff::for_each_hunk`] visits it.
+pub struct HunkVisit<'d> {
+    /// The segment's index in the map.
+    pub index: usize,
+    /// Its edit script.
+    pub hunk: &'d Hunk,
+    /// The bytes its lines take in A and in B, terminators included.
+    pub bytes: [Range<ByteOffset>; 2],
+    /// Lines of A, read through the front end's reader.
+    pub lines_a: &'d dyn LineAccess,
+    /// Lines of B, as for A.
+    pub lines_b: &'d dyn LineAccess,
 }
 
 impl<A: Source + Send + ?Sized + 'static, B: Source + Send + ?Sized + 'static> DiffView
