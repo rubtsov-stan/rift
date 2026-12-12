@@ -238,6 +238,11 @@ fn back_from<S: Source>(
 }
 
 impl<S: Source, I: Borrow<LineIndex>> IndexedLines<S, I> {
+    /// The source the lines are read from.
+    pub fn source(&self) -> &S {
+        &self.source
+    }
+
     /// Passes [`Source::advise`] on to the source.
     pub fn advise(&self, offset: ByteOffset, len: Bytes) {
         self.source.advise(offset, len);

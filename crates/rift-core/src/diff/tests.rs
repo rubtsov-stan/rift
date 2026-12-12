@@ -85,6 +85,50 @@ fn a_generated_pair_replays_and_writes_like_its_script() {
     assert_eq!(via_view, via_script);
 }
 
+/// The walk visits every differing segment once, in order, with its own
+/// hunk and the byte range it covers in each file.
+#[test]
+fn each_differing_segment_is_visited_in_order_with_its_bytes() {
+    let a = rows(20_000, |i| format!("row {i}\n"));
+    let b = rows(20_000, |i| match i % 997 {
+        5 => format!("changed {i}\n"),
+        _ => format!("row {i}\n"),
+    });
+    let hunks = check(&a, &b, Bytes::mib(64), 2);
+    let diff = Diff::new(
+        Arc::<[u8]>::from(&a[..]),
+        Arc::<[u8]>::from(&b[..]),
+        &Budget::new(Bytes::mib(64)),
+        2,
+    )
+    .unwrap();
+    let segs = diff.segments().to_vec();
+    let mut seen = Vec::new();
+    diff.for_each_hunk(|v| {
+        let seg = &segs[v.index];
+        assert_ne!(seg.status, SegmentStatus::Equal);
+        assert_eq!(*v.hunk, hunks[v.index]);
+        // The byte ranges hold exactly the segment's lines.
+        for (side, file, lines) in [(0, &a, &seg.a), (1, &b, &seg.b)] {
+            let r = &v.bytes[side];
+            let text = &file[r.start.0 as usize..r.end.0 as usize];
+            let ends = memchr::memchr_iter(b'\n', text).count() as u64;
+            assert_eq!(ends, lines.end - lines.start);
+        }
+        let mut buf = LineBuf::new();
+        v.lines_a.read_lines(seg.a.clone(), &mut buf).unwrap();
+        assert_eq!(buf.len() as u64, seg.len_a());
+        seen.push(v.index);
+        Ok(())
+    })
+    .unwrap();
+    let want: Vec<usize> = (0..segs.len())
+        .filter(|&i| segs[i].status != SegmentStatus::Equal)
+        .collect();
+    assert!(want.len() > 10);
+    assert_eq!(seen, want);
+}
+
 #[test]
 fn empty_and_identical_inputs() {
     for (a, b) in [

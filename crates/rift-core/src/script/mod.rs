@@ -131,10 +131,14 @@ pub fn apply<'h>(
 
 /// Calls `f(piece, first, last)` on the bytes of every line of `range`, in
 /// order: once per line with both flags set, or, for a line the reader
-/// cannot return whole, once per piece of at most [`PIECE`] bytes, `first`
+/// cannot return whole, once per piece of at most 64 KiB, `first`
 /// on the first and `last` on the one that ends the line. Lines are read
-/// [`LINES_PER_READ`] at a time into `buf`.
-pub(crate) fn for_each_piece(
+/// 64 at a time into `buf`.
+///
+/// # Errors
+///
+/// `LineOutOfRange` or `Io` from `src`, and whatever `f` returns.
+pub fn for_each_piece(
     src: &(impl LineAccess + ?Sized),
     range: Range<LineNo>,
     buf: &mut LineBuf,
