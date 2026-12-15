@@ -113,6 +113,42 @@ pub struct Args {
     /// Implies --show-fields.
     #[arg(long, requires = "key", value_name = "NAMES", value_delimiter = ',')]
     pub fields: Option<Vec<String>>,
+    /// Output format. unified: the diff for patch and people. ndjson:
+    /// rift-diff/v1 records, one JSON object per line, written as the run
+    /// goes: a header, moved blocks, a record per changed region (or per
+    /// changed key with --key, per path with directories) with 1-based
+    /// line ranges and the edit script as runs, and a footer with the
+    /// totals and the exit status. Experimental until Rift 1.0; the JSON
+    /// Schema is in docs/schema.
+    // A literal default: `default_value_t` formats it into a String clap
+    // keeps for the whole run, heap the unified diff did not hold before.
+    #[arg(
+        long,
+        value_enum,
+        default_value = "unified",
+        conflicts_with = "interactive"
+    )]
+    pub format: Format,
+    /// With --format ndjson, add the lines of each changed region as text.
+    #[arg(long)]
+    pub text: bool,
+    /// With --format ndjson, add byte offsets: each region's byte ranges
+    /// and the bytes of each run of the edit script.
+    #[arg(long)]
+    pub offsets: bool,
+    /// With --format ndjson --text, the equal lines shown before and after
+    /// a changed region.
+    #[arg(long, value_name = "N", requires = "text")]
+    pub context: Option<u64>,
+}
+
+/// What `--format` names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum Format {
+    /// A unified diff.
+    Unified,
+    /// `rift-diff/v1` records, one JSON object per line.
+    Ndjson,
 }
 
 /// What Rift runs instead of a diff of two files.

@@ -4,7 +4,8 @@
 // schema cannot state (record order, edit runs covering their ranges, footer
 // totals matching the records). Then breaks each rule in a copy of an
 // example and requires the check to catch it. No dependencies.
-// Run: node scripts/check-output-schema.js. Exits non-zero on the first failure.
+// Run: node scripts/check-output-schema.js [STREAM...]. With paths it checks
+// those streams instead. Exits non-zero on the first failure.
 'use strict';
 
 const assert = require('assert');
@@ -167,6 +168,21 @@ function check(records) {
 }
 
 const read = (f) => fs.readFileSync(f, 'utf8').split('\n').filter((l) => l !== '').map((l) => JSON.parse(l));
+
+// With paths, check those streams (the output of rift --format ndjson)
+// instead of the examples.
+const streams = process.argv.slice(2);
+if (streams.length > 0) {
+  for (const f of streams) {
+    const text = fs.readFileSync(f, 'utf8');
+    assert(text === '' || text.endsWith('\n'), `${f}: the last record has no newline`);
+    const errs = check(read(f));
+    assert.deepStrictEqual(errs, [], `${f}:\n${errs.join('\n')}`);
+  }
+  console.log(`rift-diff/v1: ${streams.length} streams checked`);
+  process.exit(0);
+}
+
 const examples = new Map();
 const EX = path.join(DIR, 'examples');
 for (const f of fs.readdirSync(EX).filter((f) => f.endsWith('.ndjson'))) examples.set(f, read(path.join(EX, f)));

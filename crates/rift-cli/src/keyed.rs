@@ -6,11 +6,12 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use rift_core::keyed::{
-    ChangeKind, FieldChange, FieldName, KeyError, KeySpec, KeyedChange, RangedChange, RecordReader,
-    Side, compare, compare_fields, compare_with_ranges, csv_first_difference,
+    ChangeKind, CsvColumn, FieldChange, FieldName, KeyError, KeySpec, KeyedChange, RangedChange,
+    RecordReader, Side, compare, compare_fields, compare_with_ranges, csv_first_difference,
 };
 use rift_core::{Bytes, Error, LineNo, Source};
 
+use crate::ndjson::{Js, Text};
 use crate::source::FileSource;
 use crate::summary::peak_heap;
 
@@ -30,6 +31,19 @@ pub struct Show<'a> {
     pub fields: bool,
     /// Only these fields count, from `--fields`.
     pub only: Option<&'a [String]>,
+    /// `--format ndjson`: the stream to write `key` records and a footer
+    /// to.
+    pub json: Option<&'a crate::ndjson::Stream<'a>>,
+}
+
+/// The `--key` spec as the header records it.
+pub fn spec_text(spec: &KeySpec) -> String {
+    match spec {
+        KeySpec::Csv(CsvColumn::Index(i)) => format!("csv:{}", i + 1),
+        KeySpec::Csv(CsvColumn::Header(name)) => format!("csv:{name}"),
+        KeySpec::Ndjson(path) => format!("json:{}", path.join(".")),
+        KeySpec::Copy(name) => format!("copy:{name}"),
+    }
 }
 
 /// Compares `a` and `b` record by record, keyed by `spec`, under `mem`,
@@ -51,15 +65,33 @@ pub fn run(
 ) -> anyhow::Result<ExitCode> {
     let start = Instant::now();
     let mut out = BufWriter::new(Out {
-        inner: io::stdout().lock(),
+        inner: crate::ndjson::stdout(show.json),
         failed: None,
     });
     let mut printed = 0u64;
+    // Added, removed, changed.
+    let mut kinds = [0u64; 3];
+    let mut count = |k: ChangeKind| {
+        printed += 1;
+        kinds[k as usize] += 1;
+    };
     let budget = crate::budget(mem, false);
     let csv = matches!(spec, KeySpec::Csv(_));
     let result = if show.fields {
         compare_fields(a, b, spec, show.only, &budget, |c| {
-            printed += 1;
+            count(c.change.change.kind);
+            if show.json.is_some() {
+                json_change(&mut out, &c.change.change)?;
+                if show.records {
+                    for (name, r) in [("a_record", c.a_record), ("b_record", c.b_record)] {
+                        if let Some(r) = r {
+                            write!(out, r#","{name}":{}"#, Js(r))?;
+                        }
+                    }
+                }
+                json_fields(&mut out, c)?;
+                return out.write_all(b"}\n");
+            }
             write_change(&mut out, &c.change.change)?;
             write_fields(&mut out, c, csv)?;
             if show.records {
@@ -70,21 +102,47 @@ pub fn run(
     } else if show.records {
         let mut reader = RecordReader::new(&budget, RECORD_BUF)?;
         compare_with_ranges(a, b, spec, &budget, |c| {
-            printed += 1;
+            count(c.change.kind);
+            if show.json.is_some() {
+                json_change(&mut out, &c.change)?;
+                json_records(&mut out, c, &mut reader, [a, b])?;
+                return out.write_all(b"}\n");
+            }
             write_change(&mut out, &c.change)?;
             write_records(&mut out, c, &mut reader, [a, b])
         })
     } else {
         compare(a, b, spec, &budget, |c| {
-            printed += 1;
+            count(c.kind);
+            if show.json.is_some() {
+                json_change(&mut out, c)?;
+                return out.write_all(b"}\n");
+            }
             write_change(&mut out, c)
         })
     };
-    let flushed = out.flush();
+    let report = result.map_err(|e| incomplete(with_path(e, paths), printed));
+    let footer = match &report {
+        Ok(r) if show.json.is_some() => {
+            let [added, removed, changed] = kinds;
+            let counts = [
+                ("added", added),
+                ("removed", removed),
+                ("changed", changed),
+                ("a_records", r.records_a),
+                ("b_records", r.records_b),
+                ("passes", u64::from(r.passes)),
+            ];
+            crate::ndjson::write_counts_footer(&mut out, u8::from(r.changes > 0), "keys", counts)
+                .map(|_| ())
+        }
+        _ => Ok(()),
+    };
+    let flushed = footer.and_then(|()| out.flush());
     if let Some(e) = out.get_mut().failed.take().or(flushed.err()) {
         return Err(Error::Write(e).into());
     }
-    let report = result.map_err(|e| incomplete(with_path(e, paths), printed))?;
+    let report = report?;
     if stats {
         eprintln!("{}", peak_heap(mem));
         eprintln!("time {:.2} s", start.elapsed().as_secs_f64());
@@ -182,6 +240,78 @@ fn write_change(out: &mut impl Write, c: &KeyedChange) -> io::Result<()> {
     write_escaped(out, &c.key)?;
     let line = |l: Option<LineNo>| l.map_or_else(|| "-".to_owned(), |l| (l.0 + 1).to_string());
     writeln!(out, "\t{}\t{}", line(c.a), line(c.b))
+}
+
+/// The start of a `key` record, up to its lines; the caller adds records
+/// and fields and closes it.
+fn json_change(out: &mut impl Write, c: &KeyedChange) -> io::Result<()> {
+    let op = match c.kind {
+        ChangeKind::Added => '+',
+        ChangeKind::Removed => '-',
+        ChangeKind::Changed => '~',
+    };
+    write!(out, r#"{{"t":"key","op":"{op}","key":{}"#, Js(&c.key))?;
+    match &c.table {
+        Some(t) => write!(out, r#","table":{}"#, Js(t))?,
+        None => out.write_all(br#","table":null"#)?,
+    }
+    for (name, line) in [("a_line", c.a), ("b_line", c.b)] {
+        match line {
+            Some(l) => write!(out, r#","{name}":{}"#, l.0 + 1)?,
+            None => write!(out, r#","{name}":null"#)?,
+        }
+    }
+    Ok(())
+}
+
+/// `,"fields":[...]` for a changed key whose records split into fields:
+/// each that differs with its full values, `null` for a missing one.
+fn json_fields(out: &mut impl Write, c: &FieldChange<'_>) -> io::Result<()> {
+    if c.change.change.kind != ChangeKind::Changed {
+        return Ok(());
+    }
+    let Some(fields) = c.fields() else {
+        return Ok(());
+    };
+    out.write_all(br#","fields":["#)?;
+    for (i, f) in fields.enumerate() {
+        out.write_all(if i == 0 {
+            b"{\"name\":"
+        } else {
+            b",{\"name\":"
+        })?;
+        match f.name {
+            FieldName::Number(n) => write!(out, "\"{n}\"")?,
+            FieldName::Bytes(name) => write!(out, "{}", Js(name))?,
+        }
+        for (side, v) in [("a", f.a), ("b", f.b)] {
+            match v {
+                Some(v) => write!(out, r#","{side}":{}"#, Js(v))?,
+                None => write!(out, r#","{side}":null"#)?,
+            }
+        }
+        out.write_all(b"}")?;
+    }
+    out.write_all(b"]")
+}
+
+/// `,"a_record":"...","b_record":"..."`, each record streamed through
+/// `reader`, so one of any length costs no more than its buffer.
+fn json_records<S: Source + ?Sized>(
+    out: &mut impl Write,
+    c: &RangedChange,
+    reader: &mut RecordReader,
+    [a, b]: [&S; 2],
+) -> io::Result<()> {
+    for (src, range, name) in [(a, &c.a_range, "a_record"), (b, &c.b_range, "b_record")] {
+        let Some(range) = range else { continue };
+        write!(out, r#","{name}":""#)?;
+        let mut text = Text::default();
+        reader.read(src, range.clone(), |chunk| text.push(out, chunk, false))?;
+        text.push(out, b"", true)?;
+        out.write_all(b"\"")?;
+    }
+    Ok(())
 }
 
 /// Writes `bytes` with tabs, line breaks and backslashes escaped, so they

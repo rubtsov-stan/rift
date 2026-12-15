@@ -214,6 +214,37 @@ plus its name on each side, in a quarter of the budget: at the default
 names. A directory that does not fit is refused with a limit to rerun
 with. For \fBpg_dump \-Fd\fR, dump with \fB\-Z0\fR, or every table shows as
 a binary file.
+.SH MACHINE-READABLE OUTPUT
+\fB\-\-format ndjson\fR writes \fBrift\-diff/v1\fR records, one JSON object
+per line, as the run goes. Each has a type \fBt\fR:
+.IP \(bu 2
+\fBheader\fR: the schema, the Rift version, the mode (\fBlines\fR,
+\fBkey\fR or \fBdirs\fR), the arguments, \fB\-\-mem\fR and each input's
+path, size and modification time.
+.IP \(bu 2
+\fBmove\fR: a moved block, as two ranges of the same length. All come
+before the first hunk.
+.IP \(bu 2
+\fBhunk\fR: a changed region, in file order, with both ranges, its status
+(\fBdiffers\fR, or \fBapprox\fR and the reason) and the edit script as
+runs: \fB["=", 1]\fR keeps a line, \fB["\-", 2]\fR deletes two lines of A,
+\fB["+", 3]\fR inserts three of B. \fB\-\-offsets\fR adds byte ranges and
+the bytes of each run; \fB\-\-text\fR adds the lines, with
+\fB\-\-context\fR equal lines around them.
+.IP \(bu 2
+\fBkey\fR with \fB\-\-key\fR: an added, removed or changed key and its
+lines, with the fields and records when asked for. \fBfile\fR with two
+directories: a path that differs, a changed file's hunks after it.
+Renamed files are not paired.
+.IP \(bu 2
+\fBfooter\fR: the totals and \fBexit\fR, the exit status. A stream without
+a footer was cut off. An error after the header writes an \fBerror\fR
+record, then a footer with exit status 2.
+.PP
+Lines are counted from 1; a range is \fBstart\fR and \fBcount\fR. With
+\fB\-\-summary\fR the stream has the header, the moves and the footer.
+The format is experimental until Rift 1.0; its JSON Schema is in
+\fIdocs/schema\fR in the source.
 .SH EXIT STATUS
 Exit status follows \fBdiff\fR(1).
 .TP
