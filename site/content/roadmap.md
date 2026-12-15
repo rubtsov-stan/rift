@@ -1,6 +1,6 @@
 +++
 title = "Rift roadmap: what is next, and what is not planned"
-description = "What comes after Rift 0.4.2: Source Control and directory diff in VS Code. No dates."
+description = "What comes after Rift 0.4.2: machine-readable output, then Source Control and directory diff in VS Code. No dates."
 weight = 5
 [extra]
 nav = "Roadmap"
@@ -20,6 +20,10 @@ lead = "What comes after the current release. Nothing here has a date."
 - **VS Code extension.** Compares two huge files from VS Code and opens each difference in VS Code's own diff editor. See the [VS Code guide](@/guide/vscode.md).
 - **`rift serve`.** Rift's protocol for editors: JSON-RPC 2.0 on standard input and output, with a size bound on every answer. The extension runs it; [Clients and protocol](@/design/clients.md) explains how it works.
 - **`rift git-diff`.** Git's external diff for files git calls binary, with Git LFS pointers resolved. See the [git guide](@/guide/git.md).
+
+## Next release
+
+- **Machine-readable output.** `rift --format ndjson` writes the diff as JSON lines that `jq`, scripts and CI can read: changed regions with line ranges and the edit script, moved blocks, changed keys, directory paths, and the totals. Diffing each dump of a chain against the one before gives a change history. See the [guide](@/guide/ndjson-output.md) ([#161](https://github.com/rubtsov-stan/rift/issues/161)).
 
 ## Later: 0.4.x
 

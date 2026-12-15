@@ -47,6 +47,11 @@ limit=$(sed -n 's/.*rerun with --mem \([0-9A-Za-z]*\).*/\1/p' "$out/mem-error.ou
 # The named limit can fail at a later stage and name a higher one.
 cap mem-rerun "rift --summary --mem $limit a.sql b.sql"
 cap mem-ok 'rift --summary --mem 2M a.sql b.sql | tail -n 2'
+cap format-ndjson 'rift --format ndjson a.sql b.sql > changes.ndjson
+head -n 3 changes.ndjson | cut -c1-150
+tail -n 1 changes.ndjson'
+cap format-ndjson-jq "jq -c 'select(.t == \"hunk\") | {line: .b.start, a_lines: .a.count, b_lines: .b.count}' changes.ndjson | head -n 3"
+cap format-ndjson-text "rift --format ndjson --text a.sql b.sql | jq -c 'select(.t == \"hunk\") | .lines[] | select(.op != \"=\")' | head -n 4 | cut -c1-110"
 cap exit-codes 'rift a.sql a.sql > /dev/null; echo "identical: exit $?"
 rift a.sql b.sql > /dev/null; echo "differ: exit $?"
 rift a.sql missing.sql > /dev/null; echo "missing file: exit $?"'

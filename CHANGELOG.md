@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `--format ndjson` writes the result as `rift-diff/v1` records, one
+  JSON object per line, as the run goes: a header, the moved blocks, a
+  record per changed region with 1-based line ranges and the edit script
+  as runs, and a footer with the totals and the exit status. `--text`
+  adds the lines (with `--context N`), `--offsets` byte ranges. Key mode
+  writes a record per changed key and two directories a record per path
+  that differs; renamed files are not paired in this format. An error
+  after the header ends the stream with an `error` record and a footer
+  with exit 2. Experimental until 1.0; the JSON Schema is in
+  `docs/schema` (#161).
+
 ### Changed
 
 - `rift A -` with no file named `-` now says that standard input is not

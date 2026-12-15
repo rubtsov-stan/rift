@@ -141,9 +141,39 @@ in [DESIGN.md](DESIGN.md).
 
 What's next: <https://rubtsov-stan.github.io/rift/roadmap/>
 
-Planned: a machine-readable diff (`--format ndjson`) that pipelines can
-read and that can keep a change history across a chain of dumps
-([#161](https://github.com/rubtsov-stan/rift/issues/161)).
+## Machine-readable output
+
+`--format ndjson` writes the result as JSON, one object per line, as the
+run goes: a header, the moved blocks, one record per changed region with
+1-based line ranges and the edit script as runs (`=`, `-`, `+`), and a
+footer with the totals and the exit status. Key mode writes a record per
+changed key, and two directories a record per path that differs. The
+lines themselves stay in the files unless you ask for them: `--text`
+adds them, `--offsets` adds byte offsets. The format is `rift-diff/v1`,
+experimental until 1.0; the JSON Schema is in
+[docs/schema](docs/schema/README.md).
+
+```sh
+# Each changed region: where it starts in B, and how many lines it holds on each side
+rift --format ndjson a.sql b.sql \
+  | jq -c 'select(.t == "hunk") | {line: .b.start, a_lines: .a.count, b_lines: .b.count}'
+```
+
+A chain of nightly dumps becomes a change history: diff each dump with
+the one before and keep the streams. Each footer has the totals and each
+record says where a region moved or changed, so the history answers
+"when did these rows change" without keeping every dump.
+
+```sh
+for day in 02 03 04; do
+  prev=$(printf '%02d' $((10#$day - 1)))
+  rift --format ndjson --key csv:id "dump-$prev.csv" "dump-$day.csv" > "changes-$day.ndjson"
+done
+jq -c 'select(.t == "key" and .key == "4711") | {day: input_filename, op, b_line}' changes-*.ndjson
+```
+
+A stream that ends without a footer was cut off. An error after the
+header is an `error` record, then a footer with exit 2.
 
 ## What is guaranteed
 
