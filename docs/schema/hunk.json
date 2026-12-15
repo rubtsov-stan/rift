@@ -14,7 +14,7 @@
     "a_bytes": {"description": "--offsets", "$ref": "defs.json#/$defs/byte_range"},
     "b_bytes": {"description": "--offsets", "$ref": "defs.json#/$defs/byte_range"},
     "edits": {
-      "description": "Contiguous runs covering both ranges: = and - runs add up to a.count, = and + runs to b.count. An approximate hunk is one - run and one + run.",
+      "description": "Contiguous runs covering both ranges: = and - runs add up to a.count, = and + runs to b.count. An approximate hunk is still a correct script but may not be minimal: where refinement stopped it holds a whole replacement, and its other runs are exact, as the unified diff prints them.",
       "type": "array",
       "minItems": 1,
       "items": {"$ref": "defs.json#/$defs/edit"}

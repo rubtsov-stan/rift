@@ -81,7 +81,6 @@ function check(records) {
     if (runs('=-') !== h.a.count) err(i, `= and - runs make ${runs('=-')} lines, a.count is ${h.a.count}`);
     if (runs('=+') !== h.b.count) err(i, `= and + runs make ${runs('=+')} lines, b.count is ${h.b.count}`);
     if ((h.status === 'approx') !== ('reason' in h)) err(i, 'reason is given exactly for status approx');
-    if (h.status === 'approx' && h.edits.map((e) => e[0]).join('') !== '-+') err(i, 'an approx hunk is one - run and one + run');
     if (h.edits.some((e, j) => j > 0 && e[0] === h.edits[j - 1][0])) err(i, 'two runs in a row with the same op');
     const offsets = h.edits.map((e) => e.length === 3);
     if (offsets.some((o) => o !== offsets[0])) err(i, 'some runs have bytes and some do not');

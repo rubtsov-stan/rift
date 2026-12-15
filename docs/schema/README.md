@@ -8,10 +8,10 @@ Each record has a type `t`, and the stream has this order:
 
 1. `header`: the schema (`rift-diff/v1`), the Rift version, the mode, the
    arguments as given, `--mem`, and each file's path, size and modification
-   time (`mtime_s` and `mtime_nsec`; a directory has its path only). The
-   schema has room for a file hash (`xxh3_128`, `sha256`) that Rift does
-   not write yet. A hash identifies a file; it is never used as equality
-   inside the diff.
+   time (`mtime_s` and `mtime_nsec`; a directory has its path only). A file
+   hash (`xxh3_128`, `sha256`) is reserved and not written yet
+   ([#169](https://github.com/rubtsov-stan/rift/issues/169)). A hash
+   identifies a file; it is never used as equality inside the diff.
 2. `move`: the moved blocks, as two ranges of the same length, ordered by
    A. The move search runs over the map before any segment is refined, so
    they are all known before the first hunk.
@@ -21,12 +21,21 @@ Each record has a type `t`, and the stream has this order:
      ranges, and the edit script as runs `[op, lines]` (`=`, `-`, `+`).
      `--offsets` adds byte ranges and a byte count to each run; `--text` adds
      the lines, where `eol: "none"` marks a last line without a newline.
+     A line is written whole, however long. `approx` marks a hunk that may
+     not be minimal: where refinement stopped it holds a whole replacement,
+     and its other runs are exact.
    - `key`: a `key` record per key added (`+`), removed (`-`) or changed
-     (`~`), with its lines, and records and fields when asked for.
+     (`~`), with its lines, and records and fields when asked for, written
+     whole.
    - `dirs`: a `file` record per path that differs, a changed file's `hunk`
      records after it, carrying its path. A directory only in one tree is
      one record. Renames are not looked for: a renamed file is a path only
      in A and a path only in B.
+
+   Reserved and not written yet
+   ([#170](https://github.com/rubtsov-stan/rift/issues/170)): a text
+   line's `moved` and `truncated`, a key's `key_truncated` and
+   `fields_more`, and renames in directory mode.
 4. `error`, if the run fails after the header, with `message`, the line
    Rift prints to standard error, and `code`, as in the
    [protocol](../protocol.md#errors) where one fits: -32003 the budget
