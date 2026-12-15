@@ -177,6 +177,12 @@ fn peak(flags: &[&str], p: &Pair) -> u64 {
     bytes.parse().unwrap()
 }
 
+/// How far a peak may sit above the unified diff's: the runner's spread.
+/// On the macOS runner (3 CPUs) every mode, unified included, peaks at
+/// 9876656 or 9876992 bytes depending on thread timing, 336 apart; on an
+/// M1 the peak never moves (#172). A gap above this is a regression.
+const PEAK_SPREAD: u64 = 336;
+
 /// The records take the unified writer's buffers, and the header waits
 /// for the scan, so the peak is never above the unified diff's.
 #[test]
@@ -190,7 +196,10 @@ fn the_peak_heap_is_not_above_the_unified_diffs() {
     ] {
         let got = peak(flags, &p);
         eprintln!("{flags:?}: {got}");
-        assert!(got <= unified, "{flags:?}: {got} > {unified}");
+        assert!(
+            got <= unified + PEAK_SPREAD,
+            "{flags:?}: {got} > {unified} + {PEAK_SPREAD}"
+        );
     }
 }
 
