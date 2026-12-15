@@ -332,6 +332,44 @@ fn an_approximate_region_names_its_reason() {
     assert_eq!(records.last().unwrap()["approx"]["by_reason"]["budget"], 1);
 }
 
+/// Rows that share only a repeated blank line: the search passes its
+/// cutoff. The hunk is approximate as a whole, and its runs are the
+/// script the unified diff prints, equal lines included; they still
+/// rebuild B.
+#[test]
+fn a_cutoff_hunk_keeps_its_exact_runs() {
+    let rows = |tag: &str| -> Vec<u8> {
+        (0..4_000)
+            .flat_map(|i| {
+                if i % 100 == 0 {
+                    "\n".to_owned()
+                } else {
+                    format!("{tag} row {i}\n")
+                }
+                .into_bytes()
+            })
+            .collect()
+    };
+    let (a, b) = (rows("left"), rows("right"));
+    let p = pair(&a, &b);
+    let flags = ["--format", "ndjson", "--text", "--offsets"];
+    let (_, records) = stream(&args(&flags, &[&p.a, &p.b]));
+    let cutoff: Vec<Value> = of(&records, "hunk")
+        .into_iter()
+        .filter(|h| h["reason"] == "cutoff")
+        .collect();
+    assert_ne!(cutoff.len(), 0);
+    assert!(
+        cutoff
+            .iter()
+            .any(|h| h["edits"].as_array().unwrap().len() > 2)
+    );
+    assert!(
+        rebuild(&a, &b, &records) == b,
+        "the records do not rebuild B"
+    );
+}
+
 #[test]
 fn a_failure_after_the_header_ends_with_an_error_and_exit_2() {
     let p = pair(b"a\n", b"b\n");
