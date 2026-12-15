@@ -1,8 +1,9 @@
 # rift-diff/v1
 
 The machine-readable output of a diff: NDJSON, one JSON object per line,
-written as the run goes: `rift --format ndjson A B`. Experimental until
-Rift 1.0.
+written as the run goes: `rift --format ndjson A B`. A preview: field
+names may still change until phases (c) and (d) of
+[#161](https://github.com/rubtsov-stan/rift/issues/161) land.
 
 Each record has a type `t`, and the stream has this order:
 
@@ -49,7 +50,7 @@ Conventions, as in `rift serve` and `rift-mcp`: lines are 1-based, a range is
 `{"start": s, "count": n}` (an empty range sits before `start`), every
 integer is below 2^53, and optional flags that would be `false` are left out.
 
-Stability: within v1, changes only add (new optional fields, record types,
+Stability: once the preview ends, changes within v1 only add (new optional fields, record types,
 values); a consumer ignores what it does not know. Anything else is v2.
 
 The schemas are JSON Schema (draft 2020-12), one file per record type, with

@@ -150,8 +150,9 @@ footer with the totals and the exit status. Key mode writes a record per
 changed key, and two directories a record per path that differs. The
 lines themselves stay in the files unless you ask for them: `--text`
 adds them, `--offsets` adds byte offsets. The format is `rift-diff/v1`,
-experimental until 1.0; the JSON Schema is in
-[docs/schema](docs/schema/README.md).
+a preview: field names may still change until phases (c) and (d) of
+[#161](https://github.com/rubtsov-stan/rift/issues/161) land. The JSON
+Schema is in [docs/schema](docs/schema/README.md).
 
 ```sh
 # Each changed region: where it starts in B, and how many lines it holds on each side
