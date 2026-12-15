@@ -1,0 +1,4 @@
+{"op":"-","text":"383\t668107\tshipped\t5325.74\tzu","bytes":29,"eol":"lf"}
+{"op":"-","text":"INSERT INTO public.orders (id, customer_id, status, amount, note) VALUES (1000, 581844, 'pai
+{"op":"-","text":"INSERT INTO public.orders (id, customer_id, status, amount, note) VALUES (1002, 245898, 'can
+{"op":"-","text":"INSERT INTO public.orders (id, customer_id, status, amount, note) VALUES (1004, 906910, 'pai
