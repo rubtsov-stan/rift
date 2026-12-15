@@ -118,8 +118,9 @@ pub struct Args {
     /// goes: a header, moved blocks, a record per changed region (or per
     /// changed key with --key, per path with directories) with 1-based
     /// line ranges and the edit script as runs, and a footer with the
-    /// totals and the exit status. Experimental until Rift 1.0; the JSON
-    /// Schema is in docs/schema.
+    /// totals and the exit status. A preview: field names may still change
+    /// until phases (c) and (d) of issue #161 land. The JSON Schema is in
+    /// docs/schema.
     // A literal default: `default_value_t` formats it into a String clap
     // keeps for the whole run, heap the unified diff did not hold before.
     #[arg(

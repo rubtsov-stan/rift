@@ -17,8 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   writes a record per changed key and two directories a record per path
   that differs; renamed files are not paired in this format. An error
   after the header ends the stream with an `error` record and a footer
-  with exit 2. Experimental until 1.0; the JSON Schema is in
-  `docs/schema` (#161).
+  with exit 2. This is a preview: field names may still change until
+  phases (c) and (d) of #161 land. The JSON Schema is in `docs/schema`.
 
 ### Changed
 

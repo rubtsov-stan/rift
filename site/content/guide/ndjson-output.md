@@ -48,4 +48,4 @@ An error before the header, such as a missing file, goes to standard error only,
 
 ## The schema
 
-The format is experimental until Rift 1.0. The JSON Schema of each record is in [docs/schema](https://github.com/rubtsov-stan/rift/tree/main/docs/schema), with an example stream for each mode. Within v1 changes only add: new optional fields, new record types. A reader should ignore what it does not know.
+The format is a preview: field names may still change until phases (c) and (d) of [#161](https://github.com/rubtsov-stan/rift/issues/161) land. The JSON Schema of each record is in [docs/schema](https://github.com/rubtsov-stan/rift/tree/main/docs/schema), with an example stream for each mode. After the preview, changes within v1 only add: new optional fields, new record types. A reader should ignore what it does not know.

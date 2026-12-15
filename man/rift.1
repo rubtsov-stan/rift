@@ -60,7 +60,7 @@ With \-\-key, print under each changed key the fields that differ, one per line:
 With \-\-key, compare only these fields, comma\-separated: header names, column numbers for csv:N, top\-level names for json:, column names for copy:. A key whose other fields changed is not reported. Implies \-\-show\-fields
 .TP
 \fB\-\-format\fR \fI<FORMAT>\fR [default: unified]
-Output format. unified: the diff for patch and people. ndjson: rift\-diff/v1 records, one JSON object per line, written as the run goes: a header, moved blocks, a record per changed region (or per changed key with \-\-key, per path with directories) with 1\-based line ranges and the edit script as runs, and a footer with the totals and the exit status. Experimental until Rift 1.0; the JSON Schema is in docs/schema
+Output format. unified: the diff for patch and people. ndjson: rift\-diff/v1 records, one JSON object per line, written as the run goes: a header, moved blocks, a record per changed region (or per changed key with \-\-key, per path with directories) with 1\-based line ranges and the edit script as runs, and a footer with the totals and the exit status. A preview: field names may still change until phases (c) and (d) of issue #161 land. The JSON Schema is in docs/schema
 .br
 
 .br
@@ -337,8 +337,9 @@ record, then a footer with exit status 2.
 .PP
 Lines are counted from 1; a range is \fBstart\fR and \fBcount\fR. With
 \fB\-\-summary\fR the stream has the header, the moves and the footer.
-The format is experimental until Rift 1.0; its JSON Schema is in
-\fIdocs/schema\fR in the source.
+The format is a preview: field names may still change until phases (c)
+and (d) of issue #161 land. Its JSON Schema is in \fIdocs/schema\fR in
+the source.
 .SH EXIT STATUS
 Exit status follows \fBdiff\fR(1).
 .TP
