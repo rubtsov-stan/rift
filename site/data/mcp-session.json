@@ -9,7 +9,7 @@
    "b_bytes": 1074747414,
    "server": {
     "name": "rift-mcp",
-    "version": "0.4.2"
+    "version": "0.5.0"
    },
    "steps": [
     {
@@ -37,7 +37,7 @@
        },
        "serverInfo": {
         "name": "rift-mcp",
-        "version": "0.4.2"
+        "version": "0.5.0"
        }
       }
      },
@@ -1426,7 +1426,7 @@
    "b_bytes": 33752031,
    "server": {
     "name": "rift-mcp",
-    "version": "0.4.2"
+    "version": "0.5.0"
    },
    "steps": [
     {
@@ -1454,7 +1454,7 @@
        },
        "serverInfo": {
         "name": "rift-mcp",
-        "version": "0.4.2"
+        "version": "0.5.0"
        }
       }
      },
@@ -2619,7 +2619,7 @@
        "content": [
         {
          "type": "text",
-         "text": "{\"added\":6535,\"changed\":5047,\"changes\":[{\"a_line\":null,\"a_record\":null,\"b_line\":140,\"b_record\":\"191,2024-12-23 08:44:41,3,40.729886,-73.064906,40.760568,-73.257353,92.56,4\",\"fields\":null,\"fields_more\":0,\"key\":\"191\",\"key_truncated\":false,\"kind\":\"added\",\"records_truncated\":false,\"table\":null},{\"a_line\":null,\"a_record\":null,\"b_line\":141,\"b_record\":\"192,2024-06-21 06:23:36,5,40.428589,-73.768699,40.112032,-73.545604,62.26,3\",\"fields\":null,\"fields_more\":0,\"key\":\"192\",\"key_truncated\":false,\"kind\":\"added\",\"records_truncated\":false,\"table\":null},{\"a_line\":145,\"a_record\":\"144,2024-01-26 18:18:34,5,40.797386,-73.476402,40.292421,-73.025035,121.72,2\",\"b_line\":null,\"b_record\":null,\"fields\":null,\"fields_more\":0,\"key\":\"144\",\"key_truncated\":false,\"kind\":\"removed\",\"records_truncated\":false,\"table\":null},{\"a_line\":146,\"a_record\":\"145,2024-04-28 07:54:46,3,40.267342,-73.946462,40.750486,-73.241186,17.54,4\",\"b_line\":null,\"b_record\":null,\"fields\":null,\"fields_more\":0,\"key\":\"145\",\"key_truncated\":false,\"kind\":\"removed\",\"records_truncated\":false,\"table\":null},{\"a_line\":147,\"a_record\":\"146,2024-05-13 02:26:00,3,40.013963,-73.809069,40.880483,-73.519581,135.73,1\",\"b_line\":null,\"b_record\":null,\"fields\":null,\"fields_more\":0,\"key\":\"146\",\"key_truncated\":false,\"kind\":\"removed\",\"records_truncated\":false,\"table\":null}],\"mem_budget_bytes\":67108864,\"next\":\"r100000000000000055ba02a0ed4e69c8305b36932a8616c00\",\"removed\":4024,\"total\":15606}"
+         "text": "{\"added\":6535,\"changed\":5047,\"changes\":[{\"a_line\":null,\"a_record\":null,\"b_line\":140,\"b_record\":\"191,2024-12-23 08:44:41,3,40.729886,-73.064906,40.760568,-73.257353,92.56,4\",\"fields\":null,\"fields_more\":0,\"key\":\"191\",\"key_truncated\":false,\"kind\":\"added\",\"records_truncated\":false,\"table\":null},{\"a_line\":null,\"a_record\":null,\"b_line\":141,\"b_record\":\"192,2024-06-21 06:23:36,5,40.428589,-73.768699,40.112032,-73.545604,62.26,3\",\"fields\":null,\"fields_more\":0,\"key\":\"192\",\"key_truncated\":false,\"kind\":\"added\",\"records_truncated\":false,\"table\":null},{\"a_line\":145,\"a_record\":\"144,2024-01-26 18:18:34,5,40.797386,-73.476402,40.292421,-73.025035,121.72,2\",\"b_line\":null,\"b_record\":null,\"fields\":null,\"fields_more\":0,\"key\":\"144\",\"key_truncated\":false,\"kind\":\"removed\",\"records_truncated\":false,\"table\":null},{\"a_line\":146,\"a_record\":\"145,2024-04-28 07:54:46,3,40.267342,-73.946462,40.750486,-73.241186,17.54,4\",\"b_line\":null,\"b_record\":null,\"fields\":null,\"fields_more\":0,\"key\":\"145\",\"key_truncated\":false,\"kind\":\"removed\",\"records_truncated\":false,\"table\":null},{\"a_line\":147,\"a_record\":\"146,2024-05-13 02:26:00,3,40.013963,-73.809069,40.880483,-73.519581,135.73,1\",\"b_line\":null,\"b_record\":null,\"fields\":null,\"fields_more\":0,\"key\":\"146\",\"key_truncated\":false,\"kind\":\"removed\",\"records_truncated\":false,\"table\":null}],\"mem_budget_bytes\":67108864,\"next\":\"r100000000000000058b0eb7367854925f3b65fa4c287f7502\",\"removed\":4024,\"total\":15606}"
         }
        ],
        "structuredContent": {
@@ -2693,7 +2693,7 @@
          }
         ],
         "mem_budget_bytes": 67108864,
-        "next": "r100000000000000055ba02a0ed4e69c8305b36932a8616c00",
+        "next": "r100000000000000058b0eb7367854925f3b65fa4c287f7502",
         "removed": 4024,
         "total": 15606
        },
@@ -2714,7 +2714,7 @@
         "a": "a.csv",
         "b": "b.csv",
         "key": "csv:id",
-        "cursor": "r100000000000000055ba02a0ed4e69c8305b36932a8616c00",
+        "cursor": "r100000000000000058b0eb7367854925f3b65fa4c287f7502",
         "limit": 5
        }
       }
@@ -2726,7 +2726,7 @@
        "content": [
         {
          "type": "text",
-         "text": "{\"added\":6535,\"changed\":5047,\"changes\":[{\"a_line\":148,\"a_record\":\"147,2024-09-08 00:39:51,4,40.207368,-73.915545,40.465025,-73.433635,106.63,1\",\"b_line\":null,\"b_record\":null,\"fields\":null,\"fields_more\":0,\"key\":\"147\",\"key_truncated\":false,\"kind\":\"removed\",\"records_truncated\":false,\"table\":null},{\"a_line\":149,\"a_record\":\"148,2024-01-17 07:01:47,4,40.938484,-73.611234,40.854302,-73.369168,37.37,3\",\"b_line\":null,\"b_record\":null,\"fields\":null,\"fields_more\":0,\"key\":\"148\",\"key_truncated\":false,\"kind\":\"removed\",\"records_truncated\":false,\"table\":null},{\"a_line\":150,\"a_record\":\"149,2024-07-15 14:59:20,3,40.235429,-73.781100,40.081443,-73.459107,106.30,4\",\"b_line\":null,\"b_record\":null,\"fields\":null,\"fields_more\":0,\"key\":\"149\",\"key_truncated\":false,\"kind\":\"removed\",\"records_truncated\":false,\"table\":null},{\"a_line\":151,\"a_record\":\"150,2024-05-25 21:57:10,6,40.306799,-73.901825,40.457387,-73.643065,81.60,1\",\"b_line\":null,\"b_record\":null,\"fields\":null,\"fields_more\":0,\"key\":\"150\",\"key_truncated\":false,\"kind\":\"removed\",\"records_truncated\":false,\"table\":null},{\"a_line\":null,\"a_record\":null,\"b_line\":1310,\"b_record\":\"1332,2024-09-21 01:08:38,4,40.563462,-73.362729,40.367389,-73.870327,104.48,4\",\"fields\":null,\"fields_more\":0,\"key\":\"1332\",\"key_truncated\":false,\"kind\":\"added\",\"records_truncated\":false,\"table\":null}],\"mem_budget_bytes\":67108864,\"next\":\"r1000000000000000a5ba02a0ed4e69c83749fbcc5b0264c7f\",\"removed\":4024,\"total\":15606}"
+         "text": "{\"added\":6535,\"changed\":5047,\"changes\":[{\"a_line\":148,\"a_record\":\"147,2024-09-08 00:39:51,4,40.207368,-73.915545,40.465025,-73.433635,106.63,1\",\"b_line\":null,\"b_record\":null,\"fields\":null,\"fields_more\":0,\"key\":\"147\",\"key_truncated\":false,\"kind\":\"removed\",\"records_truncated\":false,\"table\":null},{\"a_line\":149,\"a_record\":\"148,2024-01-17 07:01:47,4,40.938484,-73.611234,40.854302,-73.369168,37.37,3\",\"b_line\":null,\"b_record\":null,\"fields\":null,\"fields_more\":0,\"key\":\"148\",\"key_truncated\":false,\"kind\":\"removed\",\"records_truncated\":false,\"table\":null},{\"a_line\":150,\"a_record\":\"149,2024-07-15 14:59:20,3,40.235429,-73.781100,40.081443,-73.459107,106.30,4\",\"b_line\":null,\"b_record\":null,\"fields\":null,\"fields_more\":0,\"key\":\"149\",\"key_truncated\":false,\"kind\":\"removed\",\"records_truncated\":false,\"table\":null},{\"a_line\":151,\"a_record\":\"150,2024-05-25 21:57:10,6,40.306799,-73.901825,40.457387,-73.643065,81.60,1\",\"b_line\":null,\"b_record\":null,\"fields\":null,\"fields_more\":0,\"key\":\"150\",\"key_truncated\":false,\"kind\":\"removed\",\"records_truncated\":false,\"table\":null},{\"a_line\":null,\"a_record\":null,\"b_line\":1310,\"b_record\":\"1332,2024-09-21 01:08:38,4,40.563462,-73.362729,40.367389,-73.870327,104.48,4\",\"fields\":null,\"fields_more\":0,\"key\":\"1332\",\"key_truncated\":false,\"kind\":\"added\",\"records_truncated\":false,\"table\":null}],\"mem_budget_bytes\":67108864,\"next\":\"r1000000000000000a8b0eb7367854925fa65bfb78a22ccd4f\",\"removed\":4024,\"total\":15606}"
         }
        ],
        "structuredContent": {
@@ -2800,7 +2800,7 @@
          }
         ],
         "mem_budget_bytes": 67108864,
-        "next": "r1000000000000000a5ba02a0ed4e69c83749fbcc5b0264c7f",
+        "next": "r1000000000000000a8b0eb7367854925fa65bfb78a22ccd4f",
         "removed": 4024,
         "total": 15606
        },
@@ -2835,7 +2835,7 @@
        "content": [
         {
          "type": "text",
-         "text": "{\"added\":6535,\"changed\":5046,\"changes\":[{\"a_line\":null,\"a_record\":null,\"b_line\":140,\"b_record\":\"191,2024-12-23 08:44:41,3,40.729886,-73.064906,40.760568,-73.257353,92.56,4\",\"fields\":null,\"fields_more\":0,\"key\":\"191\",\"key_truncated\":false,\"kind\":\"added\",\"records_truncated\":false,\"table\":null},{\"a_line\":null,\"a_record\":null,\"b_line\":141,\"b_record\":\"192,2024-06-21 06:23:36,5,40.428589,-73.768699,40.112032,-73.545604,62.26,3\",\"fields\":null,\"fields_more\":0,\"key\":\"192\",\"key_truncated\":false,\"kind\":\"added\",\"records_truncated\":false,\"table\":null},{\"a_line\":145,\"a_record\":\"144,2024-01-26 18:18:34,5,40.797386,-73.476402,40.292421,-73.025035,121.72,2\",\"b_line\":null,\"b_record\":null,\"fields\":null,\"fields_more\":0,\"key\":\"144\",\"key_truncated\":false,\"kind\":\"removed\",\"records_truncated\":false,\"table\":null}],\"mem_budget_bytes\":67108864,\"next\":\"r10000000000000003c45cb95c66177660a42a433dadafa9ae\",\"removed\":4024,\"total\":15605}"
+         "text": "{\"added\":6535,\"changed\":5046,\"changes\":[{\"a_line\":null,\"a_record\":null,\"b_line\":140,\"b_record\":\"191,2024-12-23 08:44:41,3,40.729886,-73.064906,40.760568,-73.257353,92.56,4\",\"fields\":null,\"fields_more\":0,\"key\":\"191\",\"key_truncated\":false,\"kind\":\"added\",\"records_truncated\":false,\"table\":null},{\"a_line\":null,\"a_record\":null,\"b_line\":141,\"b_record\":\"192,2024-06-21 06:23:36,5,40.428589,-73.768699,40.112032,-73.545604,62.26,3\",\"fields\":null,\"fields_more\":0,\"key\":\"192\",\"key_truncated\":false,\"kind\":\"added\",\"records_truncated\":false,\"table\":null},{\"a_line\":145,\"a_record\":\"144,2024-01-26 18:18:34,5,40.797386,-73.476402,40.292421,-73.025035,121.72,2\",\"b_line\":null,\"b_record\":null,\"fields\":null,\"fields_more\":0,\"key\":\"144\",\"key_truncated\":false,\"kind\":\"removed\",\"records_truncated\":false,\"table\":null}],\"mem_budget_bytes\":67108864,\"next\":\"r10000000000000003d4e0811e1e712338d5bca4ef82859f58\",\"removed\":4024,\"total\":15605}"
         }
        ],
        "structuredContent": {
@@ -2883,7 +2883,7 @@
          }
         ],
         "mem_budget_bytes": 67108864,
-        "next": "r10000000000000003c45cb95c66177660a42a433dadafa9ae",
+        "next": "r10000000000000003d4e0811e1e712338d5bca4ef82859f58",
         "removed": 4024,
         "total": 15605
        },
