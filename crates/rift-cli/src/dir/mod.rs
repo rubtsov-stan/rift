@@ -29,6 +29,7 @@ use rift_core::{Budget, BudgetExceeded, ByteOffset, Bytes, Half, Reservation, So
 use xxhash_rust::xxh3::Xxh3;
 
 use crate::full;
+use crate::ndjson::{self, Js};
 use crate::source::{FileSource, shown};
 use crate::summary::peak_heap;
 use renames::{Cand, Counts, Table};
@@ -65,6 +66,21 @@ pub struct Opts {
     pub summary: bool,
     pub moves: bool,
     pub stats: bool,
+    /// `--format ndjson`, after the header: `file` records, a changed
+    /// file's hunks after it, and the footer. Renames are not looked for:
+    /// the schema has no record for them, so a renamed file is a path only
+    /// in A and one only in B.
+    pub json: Option<ndjson::Show>,
+}
+
+/// A walk entry as a `file` record names its kind.
+fn kind_name(k: Kind) -> &'static str {
+    match k {
+        Kind::File => "file",
+        Kind::Dir => "dir",
+        Kind::Link => "symlink",
+        _ => "other",
+    }
 }
 
 /// `path` without trailing slashes, `/` for the root.
@@ -234,8 +250,8 @@ struct Tally {
 }
 
 /// Third walk: the output.
-struct Print<'p, 'b> {
-    out: &'p mut BufWriter<StdoutLock<'static>>,
+struct Print<'p, 'b, 's> {
+    out: &'p mut BufWriter<ndjson::Ends<'s, StdoutLock<'static>>>,
     opts: &'p Opts,
     mem: Bytes,
     budget: &'b Budget,
@@ -246,13 +262,28 @@ struct Print<'p, 'b> {
     differ: bool,
     trouble: bool,
     approx: (u64, u64),
+    /// `file` records written, by [`Status`].
+    records: [u64; STATUSES.len()],
 }
+
+/// The status of a `file` record.
+#[derive(Debug, Clone, Copy)]
+enum Status {
+    Changed,
+    OnlyA,
+    OnlyB,
+    Type,
+    Symlink,
+}
+
+/// Each [`Status`] as the record and the footer name it, in its order.
+const STATUSES: [&str; 5] = ["changed", "only_a", "only_b", "type", "symlink"];
 
 fn q(name: &[u8]) -> std::borrow::Cow<'_, [u8]> {
     quote_diff_name(name)
 }
 
-impl Print<'_, '_> {
+impl Print<'_, '_, '_> {
     /// Writes `parts` and a newline: a difference.
     fn line(&mut self, parts: &[&[u8]]) -> anyhow::Result<()> {
         self.differ = true;
@@ -261,6 +292,33 @@ impl Print<'_, '_> {
                 self.out.write_all(p)?;
             }
             self.out.write_all(b"\n")
+        };
+        write().map_err(rift_core::Error::Write)?;
+        Ok(())
+    }
+
+    /// Writes a `file` record of `rel` with `status`, and for a type
+    /// change what the path is in each tree.
+    fn record(
+        &mut self,
+        rel: &[u8],
+        status: Status,
+        kinds: Option<(Kind, Kind)>,
+    ) -> anyhow::Result<()> {
+        self.differ = true;
+        self.records[status as usize] += 1;
+        let out = &mut *self.out;
+        let mut write = || -> io::Result<()> {
+            write!(
+                out,
+                r#"{{"t":"file","path":{},"status":"{}""#,
+                Js(rel),
+                STATUSES[status as usize]
+            )?;
+            if let Some((a, b)) = kinds {
+                write!(out, r#","a":"{}","b":"{}""#, kind_name(a), kind_name(b))?;
+            }
+            out.write_all(b"}\n")
         };
         write().map_err(rift_core::Error::Write)?;
         Ok(())
@@ -315,6 +373,13 @@ impl Print<'_, '_> {
         if under.is_some() {
             return Ok(());
         }
+        if self.opts.json.is_some() {
+            let status = match side {
+                Side::A => Status::OnlyA,
+                Side::B => Status::OnlyB,
+            };
+            return self.record(at.rel, status, None);
+        }
         if self.opts.summary {
             let mut rel = at.rel.to_vec();
             if kind == Kind::Dir {
@@ -340,7 +405,9 @@ impl Print<'_, '_> {
             Ok((x, y)) if x == y => self.tally.same += 1,
             Ok(_) => {
                 self.tally.changed += 1;
-                return if self.opts.summary {
+                return if self.opts.json.is_some() {
+                    self.record(at.rel, Status::Symlink, None)
+                } else if self.opts.summary {
                     self.line(&[b"M  ", &q(at.rel)])
                 } else {
                     self.line(&[b"Symbolic links ", &q(at.a), b" and ", &q(at.b), b" differ"])
@@ -371,10 +438,18 @@ impl Print<'_, '_> {
             }
         }
         self.tally.changed += 1;
-        if self.opts.summary {
+        let json = self.opts.json.is_some();
+        if json {
+            self.record(at.rel, Status::Changed, None)?;
+            if self.opts.summary {
+                return Ok(());
+            }
+        } else if self.opts.summary {
             return self.line(&[b"M  ", &q(at.rel)]);
         }
         match self.binary(&fa, &fb) {
+            // A binary file's record has no hunks.
+            Ok(true) if json => Ok(()),
             Ok(true) => self.line(&[b"Binary files ", &q(at.a), b" and ", &q(at.b), b" differ"]),
             Ok(false) => self.diff(at, fa, fb),
             Err((side, e)) => {
@@ -404,9 +479,21 @@ impl Print<'_, '_> {
             b: Arc::new(fb),
             path_a: os(at.a),
             path_b: os(at.b),
-            moves: self.opts.moves,
+            // A file's moves have no record in directory mode.
+            moves: self.opts.moves && self.opts.json.is_none(),
         };
         let diff = full::build(&files, self.budget, self.mem)?;
+        if let Some(show) = self.opts.json {
+            // The line buffer is the unified writer's, which this file's
+            // diff holds in its Refine half and does not use.
+            let mut buf = rift_core::LineBuf::new();
+            let segs = rift_core::DiffView::segments(&diff);
+            let out = &mut *self.out;
+            diff.for_each_hunk(|v| {
+                ndjson::write_hunk(out, &v, segs, show, Some(at.rel), &mut buf)
+            })?;
+            return Ok(());
+        }
         let (old_name, old_time) = full::label(files.path_a)?;
         let (new_name, new_time) = full::label(files.path_b)?;
         self.line(&[b"diff -r ", &q(at.a), b" ", &q(at.b)])?;
@@ -428,7 +515,7 @@ impl Print<'_, '_> {
     }
 }
 
-impl Visit for Print<'_, '_> {
+impl Visit for Print<'_, '_, '_> {
     fn entry(
         &mut self,
         at: &At<'_>,
@@ -448,6 +535,9 @@ impl Visit for Print<'_, '_> {
             },
             (Some(x), Some(y)) => {
                 self.tally.type_changed += 1;
+                if self.opts.json.is_some() {
+                    return self.record(at.rel, Status::Type, Some((x, y)));
+                }
                 if self.opts.summary {
                     self.line(&[b"T  ", &q(at.rel)])?;
                 } else {
@@ -481,7 +571,13 @@ impl Visit for Print<'_, '_> {
 /// Compares the trees at `a` and `b` under `mem`. Exit code 0 when they
 /// are the same, 1 when they differ, 2 when something could not be
 /// compared; the rest of the output is complete then.
-pub fn run(a: &Path, b: &Path, mem: Bytes, opts: &Opts) -> anyhow::Result<ExitCode> {
+pub fn run(
+    a: &Path,
+    b: &Path,
+    mem: Bytes,
+    opts: &Opts,
+    stream: Option<&ndjson::Stream<'_>>,
+) -> anyhow::Result<ExitCode> {
     let start = Instant::now();
     let budget = crate::budget(mem, true);
     let (root_a, root_b) = (root(a), root(b));
@@ -494,7 +590,7 @@ pub fn run(a: &Path, b: &Path, mem: Bytes, opts: &Opts) -> anyhow::Result<ExitCo
     // The later walks hold what the first one did; the table gets the rest.
     let room = (budget.capacity(Half::Skeleton).0 / 2).saturating_sub(walk.peak) / 2;
     let mut tables = [Table::new(&budget, room), Table::new(&budget, room)];
-    if counts.shared() {
+    if counts.shared() && opts.json.is_none() {
         walk.run(&mut Collect {
             counts: &counts,
             tables: &mut tables,
@@ -507,7 +603,7 @@ pub fn run(a: &Path, b: &Path, mem: Bytes, opts: &Opts) -> anyhow::Result<ExitCo
         same_files(&join(&root_a, x), &join(&root_b, y), &mut bufs).unwrap_or(false)
     });
     let full = tables.iter().any(|t| t.full) || cut;
-    let mut out = BufWriter::with_capacity(OUT_BUF, io::stdout().lock());
+    let mut out = BufWriter::with_capacity(OUT_BUF, ndjson::stdout(stream));
     if full {
         let twice = Bytes(mem.0.saturating_mul(2));
         writeln!(
@@ -530,10 +626,55 @@ pub fn run(a: &Path, b: &Path, mem: Bytes, opts: &Opts) -> anyhow::Result<ExitCo
         differ: full,
         trouble: false,
         approx: (0, 0),
+        records: [0; STATUSES.len()],
     };
     walk.run(&mut print)?;
     let (tally, differ, trouble, approx) = (print.tally, print.differ, print.trouble, print.approx);
+    let records = print.records;
     let elapsed = start.elapsed();
+    if opts.json.is_some() {
+        let counts = STATUSES
+            .into_iter()
+            .zip(records)
+            .chain([("same", tally.same)]);
+        // Paths that could not be compared were named on standard error
+        // and the walk went on, so the counts still hold for the rest.
+        let write = || -> io::Result<ExitCode> {
+            if trouble {
+                let message = "some paths could not be compared; standard error names them";
+                ndjson::write_error_record(&mut out, rift_session::code::IO, message, None)?;
+            }
+            let exit = if trouble { 2 } else { u8::from(differ) };
+            let code = ndjson::write_counts_footer(&mut out, exit, "files", counts)?;
+            out.flush()?;
+            Ok(code)
+        };
+        let code = write().map_err(rift_core::Error::Write)?;
+        if opts.stats && !opts.summary {
+            eprintln!("{}", peak_heap(mem));
+            eprintln!("time {:.2} s", elapsed.as_secs_f64());
+        }
+        Ok(code)
+    } else {
+        text_tail(out, opts, mem, &tally, elapsed, approx)?;
+        Ok(match (trouble, differ) {
+            (true, _) => ExitCode::from(2),
+            (false, true) => ExitCode::from(1),
+            (false, false) => ExitCode::SUCCESS,
+        })
+    }
+}
+
+/// The text output's last lines: the counts with `--summary`, and
+/// `--stats` on standard error.
+fn text_tail(
+    mut out: BufWriter<ndjson::Ends<'_, StdoutLock<'_>>>,
+    opts: &Opts,
+    mem: Bytes,
+    tally: &Tally,
+    elapsed: std::time::Duration,
+    approx: (u64, u64),
+) -> anyhow::Result<()> {
     let mut tail = || -> io::Result<()> {
         if opts.summary {
             let t = &tally;
@@ -556,9 +697,5 @@ pub fn run(a: &Path, b: &Path, mem: Bytes, opts: &Opts) -> anyhow::Result<ExitCo
             approx.0, approx.1
         );
     }
-    Ok(match (trouble, differ) {
-        (true, _) => ExitCode::from(2),
-        (false, true) => ExitCode::from(1),
-        (false, false) => ExitCode::SUCCESS,
-    })
+    Ok(())
 }

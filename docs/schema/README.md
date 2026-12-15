@@ -1,15 +1,16 @@
 # rift-diff/v1
 
 The machine-readable output of a diff: NDJSON, one JSON object per line,
-written as the run goes. Not written by Rift yet; the CLI gains it as
-`--format ndjson` (#161). Experimental until Rift 1.0.
+written as the run goes: `rift --format ndjson A B`. Experimental until
+Rift 1.0.
 
 Each record has a type `t`, and the stream has this order:
 
 1. `header`: the schema (`rift-diff/v1`), the Rift version, the mode, the
    arguments as given, `--mem`, and each file's path, size and modification
-   time (`mtime_s` and `mtime_nsec`; a directory has its path only); a file hash only with `--hash xxh3` or
-   `--hash sha256`. A hash identifies a file; it is never used as equality
+   time (`mtime_s` and `mtime_nsec`; a directory has its path only). The
+   schema has room for a file hash (`xxh3_128`, `sha256`) that Rift does
+   not write yet. A hash identifies a file; it is never used as equality
    inside the diff.
 2. `move`: the moved blocks, as two ranges of the same length, ordered by
    A. The move search runs over the map before any segment is refined, so
@@ -23,8 +24,15 @@ Each record has a type `t`, and the stream has this order:
    - `key`: a `key` record per key added (`+`), removed (`-`) or changed
      (`~`), with its lines, and records and fields when asked for.
    - `dirs`: a `file` record per path that differs, a changed file's `hunk`
-     records after it, carrying its path.
-4. `error`, if the run fails after the header.
+     records after it, carrying its path. A directory only in one tree is
+     one record. Renames are not looked for: a renamed file is a path only
+     in A and a path only in B.
+4. `error`, if the run fails after the header, with `message`, the line
+   Rift prints to standard error, and `code`, as in the
+   [protocol](../protocol.md#errors) where one fits: -32003 the budget
+   refused (with `data`), -32007 a read failed or a path could not be
+   compared, -32010 an input that cannot be compared as asked, such as a
+   duplicate key, -32603 anything else.
 5. `footer`: the exit status (0 identical, 1 different, 2 trouble) and the
    totals. A stream without a footer was cut off.
 

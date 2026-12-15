@@ -1,7 +1,7 @@
 //! The diff itself: a unified diff on standard output, or the terminal
 //! interface.
 
-use std::io;
+use std::io::{self, BufWriter, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::process::ExitCode;
@@ -11,8 +11,9 @@ use std::time::{Instant, UNIX_EPOCH};
 use anyhow::Context;
 use rift_core::diff::{Config, Diff};
 use rift_core::unified::{DEFAULT_CONTEXT, Label, Options, Timestamp, Verdict, quote_diff_name};
-use rift_core::{ApproxReason, Budget, Bytes};
+use rift_core::{ApproxReason, Budget, Bytes, DiffView, LineBuf};
 
+use crate::ndjson;
 use crate::source::FileSource;
 use crate::summary::{peak_heap, print_moves};
 
@@ -97,6 +98,44 @@ pub fn unified(files: &Files<'_>, mem: Bytes, stats: bool) -> anyhow::Result<Exi
     })
 }
 
+/// Writes the diff as `rift-diff/v1` records after the header: the moves,
+/// a hunk per differing segment in file order, the footer. Exit code as
+/// for [`unified`].
+///
+/// Memory: the records' 1 MiB buffer and the line buffer of `--text` and
+/// `--offsets` are the unified writer's, which the Refine half holds for
+/// the front end and this mode does not use. They are allocated once the
+/// diff holds that share.
+pub fn ndjson(
+    files: &Files<'_>,
+    mem: Bytes,
+    show: ndjson::Show,
+    stats: bool,
+    stream: &ndjson::Stream<'_>,
+) -> anyhow::Result<ExitCode> {
+    let start = Instant::now();
+    let diff = build(files, &crate::budget(mem, true), mem)?;
+    let mut out = BufWriter::with_capacity(ndjson::DIFF_BUF, ndjson::stdout(Some(stream)));
+    let mut buf = LineBuf::new();
+    let mut totals = ndjson::Totals::default();
+    ndjson::write_moves(&mut out, diff.moves()).map_err(rift_core::Error::Write)?;
+    let segs = diff.segments();
+    diff.for_each_hunk(|v| {
+        totals.add_hunk(&segs[v.index], v.hunk.approx);
+        ndjson::write_hunk(&mut out, &v, segs, show, None, &mut buf)
+    })?;
+    totals.add_equal(segs);
+    let lines = [diff.len_a(), diff.len_b()];
+    let code = ndjson::write_lines_footer(&mut out, lines, &totals, diff.moves())
+        .and_then(|code| out.flush().map(|()| code))
+        .map_err(rift_core::Error::Write)?;
+    if stats {
+        eprintln!("{}", peak_heap(mem));
+        eprintln!("time {:.2} s", start.elapsed().as_secs_f64());
+    }
+    Ok(code)
+}
+
 /// For a segment that ran out of budget, a `--mem` to try: twice this one,
 /// the step a refusal advises. Other reasons do not depend on `--mem`.
 fn rerun(reason: ApproxReason, mem: Bytes) -> String {
@@ -124,7 +163,7 @@ pub fn interactive(files: &Files<'_>, mem: Bytes) -> anyhow::Result<ExitCode> {
         "-i needs a terminal"
     );
     let diff = build(files, &crate::budget(mem, true), mem)?;
-    let identical = rift_core::DiffView::segments(&diff)
+    let identical = DiffView::segments(&diff)
         .iter()
         .all(|s| s.status == rift_core::SegmentStatus::Equal);
     let mut app = rift_tui::App::new(&diff, diff.lines_a(), diff.lines_b());
@@ -142,10 +181,24 @@ pub fn interactive(files: &Files<'_>, mem: Bytes) -> anyhow::Result<ExitCode> {
 /// The header of a file as `diff -u` prints it: the name, quoted as GNU diff
 /// quotes it, and the modification time in the local zone.
 pub fn label(path: &Path) -> anyhow::Result<(Vec<u8>, Timestamp)> {
+    let (secs, nanos) = mtime(path)?;
+    Ok((
+        quote_diff_name(path.as_os_str().as_bytes()).into_owned(),
+        Timestamp {
+            secs,
+            nanos,
+            utc_offset: clock::utc_offset(secs),
+        },
+    ))
+}
+
+/// The modification time of `path`: seconds since the Unix epoch, rounded
+/// down, and nanoseconds within the second.
+pub fn mtime(path: &Path) -> anyhow::Result<(i64, u32)> {
     let modified = std::fs::metadata(path)
         .and_then(|m| m.modified())
         .with_context(|| format!("stat {}", crate::source::shown(path)))?;
-    let (secs, nanos) = match modified.duration_since(UNIX_EPOCH) {
+    Ok(match modified.duration_since(UNIX_EPOCH) {
         Ok(d) => (
             i64::try_from(d.as_secs()).unwrap_or(i64::MAX),
             d.subsec_nanos(),
@@ -159,15 +212,7 @@ pub fn label(path: &Path) -> anyhow::Result<(Vec<u8>, Timestamp)> {
                 n => (-back - 1, 1_000_000_000 - n),
             }
         }
-    };
-    Ok((
-        quote_diff_name(path.as_os_str().as_bytes()).into_owned(),
-        Timestamp {
-            secs,
-            nanos,
-            utc_offset: clock::utc_offset(secs),
-        },
-    ))
+    })
 }
 
 /// The local zone's offset from UTC. The only other FFI in the binary.

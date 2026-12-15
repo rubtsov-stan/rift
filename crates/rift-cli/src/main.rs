@@ -6,6 +6,7 @@ mod full;
 mod gitdiff;
 mod keyed;
 mod lfs;
+mod ndjson;
 mod serve;
 mod source;
 mod summary;
@@ -15,8 +16,9 @@ use std::sync::Arc;
 
 use clap::Parser;
 use rift_core::alloc::CountingAlloc;
-use rift_core::{Budget, BudgetExceeded, Bytes};
-use rift_diff::{Args, Command, FULL_DIFF_MEM};
+use rift_core::unified::DEFAULT_CONTEXT;
+use rift_core::{Budget, Bytes, Source};
+use rift_diff::{Args, Command, FULL_DIFF_MEM, Format};
 
 use crate::source::{open, shown};
 
@@ -76,6 +78,20 @@ fn run(args: &Args) -> anyhow::Result<ExitCode> {
     let (Some(path_a), Some(path_b)) = (&args.a, &args.b) else {
         unreachable!("clap requires both files when no subcommand is given");
     };
+    let json = args.format == Format::Ndjson;
+    anyhow::ensure!(
+        json || !(args.text || args.offsets),
+        "--text and --offsets go with --format ndjson"
+    );
+    anyhow::ensure!(
+        !(args.text || args.offsets) || (args.key.is_none() && !args.summary),
+        "--text and --offsets add to the hunks of a line diff, which --key and --summary do not write"
+    );
+    let show = ndjson::Show {
+        text: args.text,
+        offsets: args.offsets,
+        context: args.context.unwrap_or(DEFAULT_CONTEXT),
+    };
     let (dir_a, dir_b) = (path_a.is_dir(), path_b.is_dir());
     if dir_a || dir_b {
         anyhow::ensure!(
@@ -92,28 +108,34 @@ fn run(args: &Args) -> anyhow::Result<ExitCode> {
             summary: args.summary,
             moves: !args.no_moves,
             stats: args.stats,
+            json: json.then_some(show),
         };
-        return dir::run(path_a, path_b, args.mem, &opts);
+        let inputs = [ndjson::Input::Dir(path_a), ndjson::Input::Dir(path_b)];
+        return streamed(args, "dirs", inputs, |s| {
+            dir::run(path_a, path_b, args.mem, &opts, s)
+        });
     }
     let a = open(path_a)?;
     let b = open(path_b)?;
+    let inputs = [
+        ndjson::Input::File(path_a, a.len()),
+        ndjson::Input::File(path_b, b.len()),
+    ];
     if let Some(spec) = &args.key {
-        return keyed::run(
-            &a,
-            &b,
-            [path_a, path_b],
-            spec,
-            args.mem,
-            args.stats,
-            keyed::Show {
+        return streamed(args, "key", inputs, |json| {
+            let show = keyed::Show {
                 records: args.show_records,
                 fields: args.show_fields || args.fields.is_some(),
                 only: args.fields.as_deref(),
-            },
-        );
+                json,
+            };
+            keyed::run(&a, &b, [path_a, path_b], spec, args.mem, args.stats, show)
+        });
     }
     if args.summary {
-        return summary::run(&a, &b, args.mem, !args.no_moves);
+        return streamed(args, "lines", inputs, |s| {
+            summary::run(&a, &b, args.mem, !args.no_moves, s)
+        });
     }
     let files = full::Files {
         a: Arc::new(a),
@@ -123,9 +145,50 @@ fn run(args: &Args) -> anyhow::Result<ExitCode> {
         moves: !args.no_moves,
     };
     if args.interactive {
-        full::interactive(&files, args.mem)
-    } else {
-        full::unified(&files, args.mem, args.stats)
+        return full::interactive(&files, args.mem);
+    }
+    streamed(args, "lines", inputs, |s| match s {
+        Some(s) => full::ndjson(&files, args.mem, show, args.stats, s),
+        None => full::unified(&files, args.mem, args.stats),
+    })
+}
+
+/// Runs `run`, with a `rift-diff/v1` stream of `mode` to start with
+/// `--format ndjson`; see [`ndjson::stream`].
+fn streamed(
+    args: &Args,
+    mode: &'static str,
+    [a, b]: [ndjson::Input<'_>; 2],
+    run: impl FnOnce(Option<&ndjson::Stream<'_>>) -> anyhow::Result<ExitCode>,
+) -> anyhow::Result<ExitCode> {
+    if args.format != Format::Ndjson {
+        return run(None);
+    }
+    // Equal lines around a hunk, in the modes that write hunks.
+    let hunks = args.key.is_none() && !args.summary;
+    let head = ndjson::Header {
+        mode,
+        summary: args.summary,
+        key: args.key.as_ref().map(keyed::spec_text),
+        mem: args.mem,
+        context: hunks.then(|| args.context.unwrap_or(DEFAULT_CONTEXT)),
+        a,
+        b,
+    };
+    ndjson::stream(&head, |e| message(e, args), |s| run(Some(s)))
+}
+
+/// The error line printed after `rift: `, with a `--mem` to rerun with
+/// when the budget refused.
+fn message(err: &anyhow::Error, args: &Args) -> String {
+    match mem_advice(
+        err,
+        args.mem,
+        args.key.is_none(),
+        args.key.is_none() && !args.summary,
+    ) {
+        Some(advice) => format!("{err:#}; {advice}"),
+        None => format!("{err:#}"),
     }
 }
 
@@ -141,15 +204,7 @@ fn main() -> ExitCode {
         // Exit as a shell reports a `diff` killed by SIGPIPE: 128 + 13.
         Err(err) if broken_pipe(&err) => ExitCode::from(141),
         Err(err) => {
-            match mem_advice(
-                &err,
-                args.mem,
-                args.key.is_none(),
-                args.key.is_none() && !args.summary,
-            ) {
-                Some(advice) => eprintln!("rift: {err:#}; {advice}"),
-                None => eprintln!("rift: {err:#}"),
-            }
+            eprintln!("rift: {}", message(&err, &args));
             if args.stats {
                 eprintln!("{}", summary::peak_heap(args.mem));
             }
@@ -167,7 +222,7 @@ fn broken_pipe(err: &anyhow::Error) -> bool {
 }
 
 /// For a budget refusal, a `--mem` to rerun with: what
-/// [`BudgetExceeded::mem_advice`] asks of the budget, plus the reserve.
+/// [`rift_core::BudgetExceeded::mem_advice`] asks of the budget, plus the reserve.
 /// A `full_diff` is advised at least [`FULL_DIFF_MEM`], which it needs
 /// whatever the refusal asks for. The advice covers what the refused
 /// step needed; a later step can ask for more.
@@ -177,10 +232,7 @@ fn mem_advice(
     global_pool: bool,
     full_diff: bool,
 ) -> Option<String> {
-    let refusal = err.chain().find_map(|e| match e.downcast_ref() {
-        Some(rift_core::Error::Budget(b)) => Some(*b),
-        _ => e.downcast_ref::<BudgetExceeded>().copied(),
-    })?;
+    let refusal = ndjson::budget_refusal(err)?;
     let need = refusal.mem_advice(Bytes(mem.0.saturating_sub(reserve(mem, global_pool).0)))?;
     // The reserve grows with `--mem` up to its largest, so the reserve of
     // `need` plus the largest covers the `--mem` advised.
@@ -200,6 +252,7 @@ fn mem_advice(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rift_core::BudgetExceeded;
 
     fn alias(args: &[&str]) -> Vec<String> {
         tui_alias(args.iter().map(Into::into).collect())

@@ -1,6 +1,6 @@
 //! `--summary`: the segment map and what it cost, without a diff.
 
-use std::io::{self, Write};
+use std::io::{self, BufWriter, Write};
 use std::process::ExitCode;
 use std::time::Instant;
 
@@ -8,11 +8,14 @@ use rift_core::diff::moves_fit;
 use rift_core::index::IndexedLines;
 use rift_core::moves::Moves;
 use rift_core::skeleton::build_pair;
-use rift_core::{Bytes, Half, SegmentStatus, Source, alloc};
+use rift_core::{Budget, Bytes, Half, Reservation, SegmentStatus, Source, alloc};
 
 /// Differing ranges, and moved blocks, listed before the rest are only
 /// counted.
 const SHOWN_RANGES: usize = 10;
+/// Buffer of the `--format ndjson` records, so a stream of many moves is
+/// not one write per record.
+const RECORDS_BUF: usize = 32 << 10;
 /// Read buffer of the two readers that compare moved lines.
 const MOVES_SCRATCH: Bytes = Bytes(4 << 10);
 
@@ -23,6 +26,7 @@ pub fn run<A: Source, B: Source>(
     b: &B,
     mem: Bytes,
     find_moves: bool,
+    json: Option<&crate::ndjson::Stream<'_>>,
 ) -> anyhow::Result<ExitCode> {
     let start = Instant::now();
     let budget = crate::budget(mem, true);
@@ -48,6 +52,15 @@ pub fn run<A: Source, B: Source>(
         Moves::off()
     };
     let elapsed = start.elapsed();
+    if let Some(stream) = json {
+        let (_held, mut out) = records_out(&budget, crate::ndjson::stdout(Some(stream)));
+        let lines = [scan_a.index().line_count(), scan_b.index().line_count()];
+        let totals = crate::ndjson::Totals::of_map(map.segments());
+        return crate::ndjson::write_moves(&mut out, &moves)
+            .and_then(|()| crate::ndjson::write_lines_footer(&mut out, lines, &totals, &moves))
+            .and_then(|code| out.flush().map(|()| code))
+            .map_err(|e| rift_core::Error::Write(e).into());
+    }
 
     let print = |out: &mut io::StdoutLock<'_>| -> io::Result<()> {
         let segments = map.segments();
@@ -170,4 +183,54 @@ pub fn print_moves(out: &mut impl Write, moves: &Moves, dropped: u64) -> io::Res
         writeln!(out, "  ... and {} more", blocks.len() - SHOWN_RANGES)?;
     }
     Ok(())
+}
+
+/// The buffered writer of the records, its buffer taken from the Refine
+/// half, which the move search has released by now. Unbuffered when the
+/// half has no room for it, rather than refusing a run that fits.
+fn records_out<W: Write>(budget: &Budget, inner: W) -> (Option<Reservation>, BufWriter<W>) {
+    let held = budget
+        .try_reserve(Half::Refine, Bytes(RECORDS_BUF as u64))
+        .ok();
+    let cap = if held.is_some() { RECORDS_BUF } else { 0 };
+    (held, BufWriter::with_capacity(cap, inner))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Counts the writes that reach it.
+    struct Writes(usize);
+
+    impl Write for Writes {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.0 += 1;
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn the_records_reach_the_output_in_one_write() {
+        let budget = crate::budget(Bytes(16 << 20), true);
+        let (held, mut out) = records_out(&budget, Writes(0));
+        assert!(held.is_some());
+        let totals = crate::ndjson::Totals::default();
+        crate::ndjson::write_lines_footer(&mut out, [1, 1], &totals, &Moves::off()).unwrap();
+        out.flush().unwrap();
+        assert_eq!(out.get_ref().0, 1);
+    }
+
+    #[test]
+    fn a_half_without_room_writes_unbuffered() {
+        let budget = crate::budget(Bytes(16 << 20), true);
+        let all = budget.capacity(Half::Refine).0 - budget.used(Half::Refine).0;
+        let _rest = budget.try_reserve(Half::Refine, Bytes(all)).unwrap();
+        let (held, out) = records_out(&budget, Writes(0));
+        assert!(held.is_none());
+        assert_eq!(out.capacity(), 0);
+    }
 }
