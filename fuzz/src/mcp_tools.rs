@@ -27,7 +27,8 @@ fn text_bound() -> usize {
 ///
 /// Properties: no panic or hang; answers keep the documented bounds; a
 /// rendered hunk shows at most the lines asked for and the hunk has, one
-/// text line per shown line after its header, within the text bound.
+/// text line per shown line after its header, plus at most one
+/// `\ No newline at end of file` per side, within the text bound.
 ///
 /// # Panics
 ///
@@ -147,7 +148,11 @@ pub fn check(data: &[u8]) {
             r.total
         );
         assert!(r.text.len() <= text_bound(), "{} bytes", r.text.len());
+        // A shown line starts with ' ', '-' or '+', so a line that starts
+        // with a backslash is the marker after a last line with no newline.
+        let markers = r.text.lines().filter(|l| l.starts_with('\\')).count() as u64;
+        assert!(markers <= 2, "{markers} markers in segment {i}");
         let lines = r.text.matches('\n').count() as u64;
-        assert_eq!(lines, r.shown + 1, "text lines of segment {i}");
+        assert_eq!(lines - markers, r.shown + 1, "text lines of segment {i}");
     }
 }
